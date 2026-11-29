@@ -1,4 +1,4 @@
-import { useLocation, useParams, Link } from "react-router-dom";
+import { useLocation, useParams, Link } from "react-router";
 import { User, Check, Minus } from "lucide-react";
 import { INITIAL_PAIRINGS, type Pairing } from "../components/pairingsData";
 

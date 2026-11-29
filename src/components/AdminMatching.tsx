@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { Search, ListFilter } from "lucide-react";
 import { INITIAL_PAIRINGS, type Pairing } from "../components/pairingsData";
 
@@ -54,6 +54,7 @@ const AdminMatching = () => {
     if (filterMatchedOnly) {
       return matchesSearch && pair.matched;
     }
+
     return matchesSearch;
   });
 
@@ -66,6 +67,7 @@ const AdminMatching = () => {
               size={18}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600"
             />
+
             <input
               type="text"
               placeholder="SEARCH ALL PROFILES"
@@ -93,6 +95,7 @@ const AdminMatching = () => {
             <label className="block text-xs font-bold text-slate-700 tracking-wider mb-2">
               ENTER MENTOR NAME...
             </label>
+
             <input
               type="text"
               value={mentorInput}
@@ -105,6 +108,7 @@ const AdminMatching = () => {
             <label className="block text-xs font-bold text-slate-700 tracking-wider mb-2">
               ENTER MENTEE NAME...
             </label>
+
             <input
               type="text"
               value={menteeInput}
@@ -140,13 +144,18 @@ const AdminMatching = () => {
                   <th className="py-3.5 px-5 text-center">ACTION</th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
                 {filteredPairings.map((pair) => (
-                  <tr key={pair.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr
+                    key={pair.id}
+                    className="hover:bg-slate-50/80 transition-colors"
+                  >
                     <td className="py-3.5 px-5">{pair.mentor}</td>
                     <td className="py-3.5 px-5">{pair.mentee}</td>
                     <td className="py-3.5 px-5">{pair.interests}</td>
                     <td className="py-3.5 px-5">{pair.availability}</td>
+
                     <td className="py-3.5 px-5 text-center">
                       <span
                         className={`inline-block px-4 py-1 rounded-full text-[11px] font-bold tracking-wider ${
@@ -158,10 +167,15 @@ const AdminMatching = () => {
                         {pair.matched ? "YES" : "NO"}
                       </span>
                     </td>
+
                     <td className="py-3.5 px-5 text-center">
                       {pair.matched ? (
                         <button
-                          onClick={() => navigate(`/match-details/${pair.id}`, { state: { pair } })}
+                          onClick={() =>
+                            navigate(`/match-details/${pair.id}`, {
+                              state: { pair },
+                            })
+                          }
                           className="border border-slate-300 hover:border-slate-500 bg-white text-slate-700 text-[11px] font-bold tracking-wider px-4 py-1.5 rounded transition-colors"
                         >
                           VIEW MATCH
