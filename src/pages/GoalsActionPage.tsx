@@ -1,6 +1,6 @@
 import { useState } from "react";
 // import { useNavigate } from "react-router";
-import ActionCard from '../components/ActionCard'; 
+import ActionCard from '../components/ActionCard';
 import GoalCompleteCard from "../components/GoalCompleteCard";
 //import NavBar from "../components/NavBar";
 
@@ -30,10 +30,10 @@ interface GoalsActionPageProps {
 
 const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageProps) => {
     const [openCard, setOpenCard] = useState<string | null>(null);
-    
+
     return (
-        
-        <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-hidden md:px-48">            
+
+        <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-hidden md:px-48">
             <h1 className="text-4xl text-[#39263F] font-bold my-10">
                 GOALS
             </h1>
@@ -57,22 +57,22 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                 </div>
 
                 {/* <div className="flex min-h-0 flex-col font-semibold gap-5 md:w-3/5">
-                    <ActionCard 
-                        taskNum={1} 
-                        label="LOG MEETING" 
-                        onClick={() => setOpenCard('meeting')} 
+                    <ActionCard
+                        taskNum={1}
+                        label="LOG MEETING"
+                        onClick={() => setOpenCard('meeting')}
                     />
 
-                    <ActionCard 
-                        taskNum={2} 
-                        label="ADD GOAL" 
-                        onClick={() => setOpenCard('add')} 
+                    <ActionCard
+                        taskNum={2}
+                        label="ADD GOAL"
+                        onClick={() => setOpenCard('add')}
                     />
 
-                    <ActionCard 
-                        taskNum={3} 
-                        label="UPDATE GOAL" 
-                        onClick={() => setOpenCard('update')} 
+                    <ActionCard
+                        taskNum={3}
+                        label="UPDATE GOAL"
+                        onClick={() => setOpenCard('update')}
                     />
                 </div> */}
 
@@ -103,7 +103,7 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                 </div>
             )}
         </div>
-        
+
     );
 
 
