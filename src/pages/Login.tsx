@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { FirebaseError } from "firebase/app";
 import {
   onAuthStateChanged,
@@ -11,44 +11,100 @@ import type { User } from "firebase/auth";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple } from "react-icons/fa6";
 import { auth } from "../firebaseConfig";
+import logo from "../assets/RestoreHopeLogo.png";
+
+type AuthAction = "login" | "logout";
 
 export default function Login() {
+  const navigate = useNavigate();
+
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [pendingAction, setPendingAction] =
+    useState<AuthAction | null>(null);
   const [error, setError] = useState("");
+
+  const mounted = useRef(false);
+  const requestInProgress = useRef(false);
+
+  const saving = pendingAction !== null;
 
   const inputClass =
     "h-12 w-full bg-[#fffaff] px-3 text-base text-[#3c2941] focus:outline-none focus:ring-2 focus:ring-[#73457d]";
 
-  // Track login, logout, and restored sessions after refreshing.
+  // Track login, logout, and restored sessions.
   useEffect(() => {
+    let active = true;
+    mounted.current = true;
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!active) {
+        return;
+      }
+
       setUser(currentUser);
       setCheckingSession(false);
     });
 
-    return unsubscribe;
+    return () => {
+      active = false;
+      mounted.current = false;
+      unsubscribe();
+    };
   }, []);
+
+  // Prevent overlapping login and logout requests.
+  function beginAction(action: AuthAction): boolean {
+    if (!mounted.current || requestInProgress.current) {
+      return false;
+    }
+
+    requestInProgress.current = true;
+    setPendingAction(action);
+    setError("");
+
+    return true;
+  }
+
+  function finishAction() {
+    requestInProgress.current = false;
+
+    if (mounted.current) {
+      setPendingAction(null);
+    }
+  }
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (saving) {
-      return;
-    }
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
 
-    setError("");
-    setSaving(true);
+    if (!beginAction("login")) {
+      return;
+    }
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const credential = await signInWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+
+      if (
+        mounted.current &&
+        auth.currentUser?.uid === credential.user.uid
+      ) {
+        // ProtectedRoute checks the saved role before showing the page.
+        void navigate("/", { replace: true });
+      }
     } catch (cause) {
       console.error("Login failed:", cause);
+
+      if (!mounted.current) {
+        return;
+      }
 
       if (cause instanceof FirebaseError) {
         if (
@@ -72,25 +128,33 @@ export default function Login() {
         setError("Unable to log in. Please try again.");
       }
     } finally {
-      setSaving(false);
+      finishAction();
     }
   }
 
-  async function handleLogout() {
-    if (saving) {
+  function handleOpenDashboard() {
+    if (!mounted.current || requestInProgress.current) {
       return;
     }
 
-    setError("");
-    setSaving(true);
+    void navigate("/", { replace: true });
+  }
+
+  async function handleLogout() {
+    if (!beginAction("logout")) {
+      return;
+    }
 
     try {
       await signOut(auth);
     } catch (cause) {
       console.error("Logout failed:", cause);
-      setError("Unable to log out. Please try again.");
+
+      if (mounted.current) {
+        setError("Unable to log out. Please try again.");
+      }
     } finally {
-      setSaving(false);
+      finishAction();
     }
   }
 
@@ -98,19 +162,19 @@ export default function Login() {
     <main className="relative min-h-screen bg-[#f1def1] px-5 py-6 text-left text-[#3c2941] [color-scheme:light] sm:p-8">
       <h1 className="sr-only m-0!">Log in</h1>
 
-      {/* Logo placeholder */}
+      {/* Restore Hope logo */}
       <div className="mb-6 sm:absolute sm:left-8 sm:top-8 sm:mb-0">
-        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#3c2941] text-center text-xs font-semibold text-white">
-          RESTORE
-          <br />
-          HOPE
-        </div>
+        <img
+          src={logo}
+          alt="Restore Hope"
+          className="h-16 w-16 rounded-xl object-contain shadow-md"
+        />
       </div>
 
       <div className="mx-auto w-full max-w-sm sm:w-[52%] sm:max-w-[26rem]">
         {checkingSession ? (
           <p role="status" className="text-center">
-            Checking sign-in…
+            Checking sign-in...
           </p>
         ) : user ? (
           <section className="rounded-xl bg-[#fffaff] p-6 text-center">
@@ -120,14 +184,29 @@ export default function Login() {
               {user.email}
             </p>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={saving}
-              className="mt-6 rounded-lg bg-[#b8dedb] px-8 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {saving ? "LOGGING OUT..." : "LOG OUT"}
-            </button>
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <button
+                type="button"
+                onClick={handleOpenDashboard}
+                disabled={saving}
+                className="rounded-lg bg-[#b8dedb] px-8 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pendingAction === "login"
+                  ? "OPENING DASHBOARD..."
+                  : "OPEN DASHBOARD"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={saving}
+                className="rounded-lg bg-[#b8dedb] px-8 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pendingAction === "logout"
+                  ? "LOGGING OUT..."
+                  : "LOG OUT"}
+              </button>
+            </div>
           </section>
         ) : (
           <>
@@ -180,7 +259,9 @@ export default function Login() {
                 disabled={saving}
                 className="mx-auto block bg-[#fffaff] px-10 py-1.5 text-sm hover:bg-[#b8dedb] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {saving ? "LOGGING IN..." : "LOG IN"}
+                {pendingAction === "login"
+                  ? "LOGGING IN..."
+                  : "LOG IN"}
               </button>
             </form>
 
