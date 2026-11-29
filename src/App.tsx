@@ -5,6 +5,7 @@ import NavBar from "./components/NavBar";
 import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
+import LoginSelection from "./pages/LoginSelection";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 // Shared navbar for the task and goal pages.
@@ -20,7 +21,8 @@ function GoalsLayout() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<LoginSelection />} />
+      <Route path="/login/form" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
 
       <Route

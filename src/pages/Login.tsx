@@ -11,6 +11,7 @@ import type { User } from "firebase/auth";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple } from "react-icons/fa6";
 import { auth } from "../firebaseConfig";
+import logo from "../assets/RestoreHopeLogo.png";
 
 type AuthAction = "login" | "logout";
 
@@ -161,13 +162,13 @@ export default function Login() {
     <main className="relative min-h-screen bg-[#f1def1] px-5 py-6 text-left text-[#3c2941] [color-scheme:light] sm:p-8">
       <h1 className="sr-only m-0!">Log in</h1>
 
-      {/* Logo placeholder */}
+      {/* Restore Hope logo */}
       <div className="mb-6 sm:absolute sm:left-8 sm:top-8 sm:mb-0">
-        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#3c2941] text-center text-xs font-semibold text-white">
-          RESTORE
-          <br />
-          HOPE
-        </div>
+        <img
+          src={logo}
+          alt="Restore Hope"
+          className="h-16 w-16 rounded-xl object-contain shadow-md"
+        />
       </div>
 
       <div className="mx-auto w-full max-w-sm sm:w-[52%] sm:max-w-[26rem]">
