@@ -5,6 +5,7 @@ import MentorGoals from "./components/Goals";
 import MenteeGoals from "./components/MenteeGoals";
 import AdminMatching from "./components/AdminMatching";
 import MatchDetails from "./components/MatchDetails";
+import AdminGoalsView from "./components/AdminGoalsView";
 
 import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
@@ -14,7 +15,6 @@ import Login from "./pages/Login";
 import LoginSelection from "./pages/LoginSelection";
 import ProtectedRoute from "./components/ProtectedRoute";
 
-// Shared navbar for dashboard and profile pages.
 function DashboardLayout() {
   return (
     <>
@@ -89,6 +89,11 @@ export default function App() {
         <Route
           path="/match-details/:id"
           element={<MatchDetails />}
+        />
+
+        <Route
+          path="/admin-goals"
+          element={<AdminGoalsView />}
         />
       </Route>
 
