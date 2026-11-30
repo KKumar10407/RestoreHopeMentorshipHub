@@ -1,6 +1,7 @@
 import { Routes, Route, Outlet, Link } from "react-router";
 import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
+import MyMentor from "./pages/MyMentor";
 import NavBar from "./components/NavBar";
 import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
@@ -43,6 +44,7 @@ export default function App() {
       >
         <Route path="/" element={<GoalsActionPage />} />
         <Route path="/goals" element={<GoalsPage />} />
+        <Route path="/my-mentor" element={<MyMentor />} />
       </Route>
 
       <Route
@@ -51,10 +53,7 @@ export default function App() {
           <main className="p-6 text-left">
             <p>Page not found.</p>
 
-            <Link
-              to="/profile"
-              className="mt-4 inline-block underline"
-            >
+            <Link to="/profile" className="mt-4 inline-block underline">
               Go to profile
             </Link>
           </main>
