@@ -10,6 +10,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
+import MyMentor from "./pages/MyMentor";
 import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
@@ -71,6 +72,7 @@ export default function App() {
         }
       >
         <Route path="/mentee-dashboard" element={<MenteeGoals />} />
+        <Route path="/my-mentor" element={<MyMentor />} />
       </Route>
 
       {/* Admin pages */}

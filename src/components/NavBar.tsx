@@ -27,6 +27,7 @@ const NAV_LINKS: Record<NavRole, NavItem[]> = {
   ],
   mentee: [
     { label: "HOME", to: "/mentee-dashboard" },
+    { label: "MY MENTOR", to: "/my-mentor" },
     { label: "GOALS", to: "/goals" },
     { label: "PROFILE", to: "/profile" },
   ],
