@@ -1,54 +1,167 @@
-import { useLocation, useParams, Link } from "react-router";
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router";
 import { User, Check, Minus } from "lucide-react";
-import { INITIAL_PAIRINGS, type Pairing } from "../components/pairingsData";
+import { auth } from "../firebaseConfig";
+import {
+  subscribeMentorGoals,
+  subscribeMentorMeetings,
+} from "../GoalsData";
+import type { Goal, Meeting } from "../GoalsData";
+import {
+  buildMatchingRows,
+  formatMatchingDate,
+} from "../MatchingData";
+import { useMatchingProfiles } from "../hooks/useMatchingProfiles";
 
 const MatchDetails = () => {
   const { id } = useParams();
-  const location = useLocation();
+  const { uid, profiles, loading, error } = useMatchingProfiles();
 
-  const pair: Pairing =
-    location.state?.pair ||
-    INITIAL_PAIRINGS.find((p) => p.id === id) ||
-    INITIAL_PAIRINGS[0];
+  const pair = buildMatchingRows(profiles).find(
+    (row) => row.id === id && row.matched
+  );
 
-  const pastMeetings = [
-    {
-      date: "16 NOV 2026",
-      duration: "45 MIN",
-      title: "PROGRESS CHECK-IN",
-      notes: "REVIEWED CAREER OPTIONS AND NEXT STEPS.",
-    },
-    {
-      date: "9 NOV 2026",
-      duration: "45 MIN",
-      title: "CAREER EXPLORATION",
-      notes: "DISCUSSED STRENGTHS AND STUDY ROUTINES.",
-    },
-    {
-      date: "2 NOV 2026",
-      duration: "45 MIN",
-      title: "INTRODUCTION & GOALS",
-      notes: "AGREED PRIORITIES FOR THE MENTORING MATCH.",
-    },
-  ];
+  const mentorId = pair?.mentor?.id ?? "";
+  const menteeId = pair?.mentee?.id ?? "";
 
-  const matchGoals = [
-    {
-      title: "BUILD A WEEKLY STUDY PLAN",
-      status: "COMPLETED · 9 NOV 2026",
-      completed: true,
-    },
-    {
-      title: "EXPLORE THREE CAREER PATHS",
-      status: "COMPLETED · 16 NOV 2026",
-      completed: true,
-    },
-    {
-      title: "PREPARE A PERSONAL ACTION PLAN",
-      status: "IN PROGRESS · DUE 30 NOV 2026",
-      completed: false,
-    },
-  ];
+  const [history, setHistory] = useState<{
+    key: string;
+    goals: Goal[];
+    meetings: Meeting[];
+    goalsLoading: boolean;
+    meetingsLoading: boolean;
+    goalsError: string;
+    meetingsError: string;
+  }>({
+    key: "",
+    goals: [],
+    meetings: [],
+    goalsLoading: true,
+    meetingsLoading: true,
+    goalsError: "",
+    meetingsError: "",
+  });
+
+  const historyKey = `${uid}:${mentorId}:${menteeId}`;
+
+  useEffect(() => {
+    let active = true;
+
+    const isCurrent = () =>
+      active && auth.currentUser?.uid === uid;
+
+    const emptyHistory = {
+      key: historyKey,
+      goals: [],
+      meetings: [],
+      goalsLoading: true,
+      meetingsLoading: true,
+      goalsError: "",
+      meetingsError: "",
+    };
+
+    if (!uid || !mentorId || !menteeId) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const stopGoals = subscribeMentorGoals(
+      mentorId,
+      (goals) => {
+        if (!isCurrent()) return;
+
+        setHistory((previous) => ({
+          ...(previous.key === historyKey ? previous : emptyHistory),
+          goals,
+          goalsLoading: false,
+          goalsError: "",
+        }));
+      },
+      () => {
+        if (!isCurrent()) return;
+
+        setHistory((previous) => ({
+          ...(previous.key === historyKey ? previous : emptyHistory),
+          goals: [],
+          goalsLoading: false,
+          goalsError: "Unable to load this match's goals.",
+        }));
+      }
+    );
+
+    const stopMeetings = subscribeMentorMeetings(
+      mentorId,
+      (meetings) => {
+        if (!isCurrent()) return;
+
+        setHistory((previous) => ({
+          ...(previous.key === historyKey ? previous : emptyHistory),
+          meetings,
+          meetingsLoading: false,
+          meetingsError: "",
+        }));
+      },
+      () => {
+        if (!isCurrent()) return;
+
+        setHistory((previous) => ({
+          ...(previous.key === historyKey ? previous : emptyHistory),
+          meetings: [],
+          meetingsLoading: false,
+          meetingsError: "Unable to load this match's meetings.",
+        }));
+      }
+    );
+
+    return () => {
+      active = false;
+      stopGoals();
+      stopMeetings();
+    };
+  }, [historyKey, uid, mentorId, menteeId]);
+
+  const currentHistory = history.key === historyKey;
+
+  const matchGoals = currentHistory ? history.goals : [];
+  const pastMeetings = currentHistory ? history.meetings : [];
+
+  const goalsLoading = !currentHistory || history.goalsLoading;
+  const meetingsLoading = !currentHistory || history.meetingsLoading;
+
+  const goalsError = currentHistory ? history.goalsError : "";
+  const meetingsError = currentHistory ? history.meetingsError : "";
+
+  const completedCount = matchGoals.filter(
+    (goal) => goal.completed
+  ).length;
+
+  const percent = matchGoals.length
+    ? Math.round((completedCount / matchGoals.length) * 100)
+    : 0;
+
+  if (loading || error || !pair?.mentor || !pair.mentee) {
+    return (
+      <main className="min-h-screen bg-[#F2E3F3] p-8 font-sans">
+        <Link
+          to="/admin-matching"
+          className="text-xs font-bold text-slate-600 hover:text-purple-900 underline"
+        >
+          ← BACK TO MATCHING
+        </Link>
+
+        <p
+          role={error ? "alert" : "status"}
+          className="mt-6 text-sm text-slate-800"
+        >
+          {loading
+            ? "Loading match…"
+            : error ||
+              "Match not found. Return to matching and select a saved pair."}
+        </p>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F2E3F3] p-8 font-sans">
@@ -57,6 +170,7 @@ const MatchDetails = () => {
           <h1 className="text-3xl font-extrabold text-slate-800 tracking-wide">
             MATCH DETAILS
           </h1>
+
           <Link
             to="/admin-matching"
             className="text-xs font-bold text-slate-600 hover:text-purple-900 underline"
@@ -70,16 +184,21 @@ const MatchDetails = () => {
             <span className="text-[11px] font-bold text-slate-500 tracking-wider mb-3">
               MENTOR
             </span>
+
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-[#64416B] text-white flex items-center justify-center">
                 <User size={24} />
               </div>
+
               <div>
                 <p className="text-lg font-extrabold text-slate-800 tracking-wide">
-                  {pair.mentor}
+                  {pair.mentor.name}
                 </p>
+
                 <Link
-                  to="/profile"
+                  to={`/admin/profiles/${encodeURIComponent(
+                    pair.mentor.id
+                  )}`}
                   className="text-[11px] font-bold text-slate-500 hover:text-purple-900 tracking-wider"
                 >
                   VIEW PROFILE
@@ -92,16 +211,21 @@ const MatchDetails = () => {
             <span className="text-[11px] font-bold text-slate-500 tracking-wider mb-3">
               MENTEE
             </span>
+
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-[#64416B] text-white flex items-center justify-center">
                 <User size={24} />
               </div>
+
               <div>
                 <p className="text-lg font-extrabold text-slate-800 tracking-wide">
-                  {pair.mentee}
+                  {pair.mentee.name}
                 </p>
+
                 <Link
-                  to="/mentee-dashboard"
+                  to={`/admin/profiles/${encodeURIComponent(
+                    pair.mentee.id
+                  )}`}
                   className="text-[11px] font-bold text-slate-500 hover:text-purple-900 tracking-wider"
                 >
                   VIEW PROFILE
@@ -111,8 +235,23 @@ const MatchDetails = () => {
           </div>
 
           <div className="md:col-span-4 md:border-l border-purple-200 md:pl-8 flex flex-col justify-center gap-2 text-xs font-bold text-slate-700 tracking-wider">
-            <p>MATCHED ON: {pair.matchedDate || "2 NOV 2026"}</p>
-            <p>LAST MEETING: {pair.lastMeeting || "16 NOV 2026"}</p>
+            <p>
+              MATCHED ON:{" "}
+              {formatMatchingDate(
+                pair.mentor.matchedAt ?? pair.mentee.matchedAt
+              )}
+            </p>
+
+            <p>
+              LAST MEETING:{" "}
+              {meetingsLoading
+                ? "Loading…"
+                : meetingsError
+                  ? "Unavailable"
+                  : pastMeetings.length
+                    ? formatMatchingDate(pastMeetings[0].date)
+                    : "None logged"}
+            </p>
           </div>
         </div>
 
@@ -130,23 +269,52 @@ const MatchDetails = () => {
               </div>
 
               <div className="divide-y divide-purple-100">
-                {pastMeetings.map((meeting, idx) => (
+                {meetingsLoading && (
+                  <p
+                    role="status"
+                    className="px-6 py-5 text-sm text-slate-600"
+                  >
+                    Loading meetings…
+                  </p>
+                )}
+
+                {meetingsError && (
+                  <p
+                    role="alert"
+                    className="px-6 py-5 text-sm text-red-700"
+                  >
+                    {meetingsError}
+                  </p>
+                )}
+
+                {!meetingsLoading &&
+                  !meetingsError &&
+                  pastMeetings.length === 0 && (
+                    <p className="px-6 py-5 text-sm text-slate-600">
+                      No meetings logged yet.
+                    </p>
+                  )}
+
+                {pastMeetings.map((meeting) => (
                   <div
-                    key={idx}
+                    key={meeting.id}
                     className="grid grid-cols-12 px-6 py-5 text-xs items-start"
                   >
                     <div className="col-span-3 font-semibold text-slate-700">
-                      {meeting.date}
+                      {formatMatchingDate(meeting.date)}
                     </div>
+
                     <div className="col-span-3 font-semibold text-slate-700">
                       {meeting.duration}
                     </div>
+
                     <div className="col-span-6">
                       <p className="font-bold text-slate-800 tracking-wide mb-1">
-                        {meeting.title}
+                        MENTORING MEETING
                       </p>
+
                       <p className="text-[11px] font-medium text-slate-500 leading-relaxed">
-                        {meeting.notes}
+                        {meeting.notes || "No notes recorded."}
                       </p>
                     </div>
                   </div>
@@ -162,17 +330,51 @@ const MatchDetails = () => {
 
             <div className="bg-white rounded-2xl p-6 shadow-sm">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 tracking-wider mb-3">
-                <span>2 OF 3 GOALS COMPLETED</span>
-                <span>67%</span>
+                <span>
+                  {completedCount} OF {matchGoals.length} GOALS COMPLETED
+                </span>
+                <span>{percent}%</span>
               </div>
 
               <div className="w-full h-2 bg-[#EAD5EE] rounded-full overflow-hidden mb-6">
-                <div className="h-full bg-[#64416B] w-[67%] rounded-full" />
+                <div
+                  className="h-full bg-[#64416B] rounded-full"
+                  style={{ width: `${percent}%` }}
+                />
               </div>
 
               <div className="divide-y divide-purple-100">
-                {matchGoals.map((goal, idx) => (
-                  <div key={idx} className="py-4 first:pt-0 last:pb-0 flex items-start gap-4">
+                {goalsLoading && (
+                  <p
+                    role="status"
+                    className="py-4 text-sm text-slate-600"
+                  >
+                    Loading goals…
+                  </p>
+                )}
+
+                {goalsError && (
+                  <p
+                    role="alert"
+                    className="py-4 text-sm text-red-700"
+                  >
+                    {goalsError}
+                  </p>
+                )}
+
+                {!goalsLoading &&
+                  !goalsError &&
+                  matchGoals.length === 0 && (
+                    <p className="py-4 text-sm text-slate-600">
+                      No goals added yet.
+                    </p>
+                  )}
+
+                {matchGoals.map((goal) => (
+                  <div
+                    key={goal.id}
+                    className="py-4 first:pt-0 last:pb-0 flex items-start gap-4"
+                  >
                     <div
                       className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                         goal.completed
@@ -180,14 +382,23 @@ const MatchDetails = () => {
                           : "bg-[#EAD5EE] text-[#64416B]"
                       }`}
                     >
-                      {goal.completed ? <Check size={14} /> : <Minus size={14} />}
+                      {goal.completed ? (
+                        <Check size={14} />
+                      ) : (
+                        <Minus size={14} />
+                      )}
                     </div>
+
                     <div>
                       <p className="text-xs font-bold text-slate-800 tracking-wide">
                         {goal.title}
                       </p>
+
                       <p className="text-[11px] font-semibold text-slate-400 mt-1">
-                        {goal.status}
+                        {goal.completed ? "COMPLETED" : "IN PROGRESS"}
+                        {goal.date
+                          ? ` · DUE ${formatMatchingDate(goal.date)}`
+                          : ""}
                       </p>
                     </div>
                   </div>

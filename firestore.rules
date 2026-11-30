@@ -204,18 +204,61 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // Only admins may create a new reciprocal pairing. Both profiles must
+    // be unpaired, and both sides must be written in the same atomic request.
+    function reciprocalNewPair(userId, partnerId, partnerRole, ownField, partnerField) {
+      let before = get(/databases/$(database)/documents/users/$(partnerId)).data;
+      let after = getAfter(/databases/$(database)/documents/users/$(partnerId)).data;
+      return before.role == partnerRole
+        && before.get(partnerField, null) in [null, '']
+        && before.get(ownField, null) in [null, '']
+        && after.get(partnerField, '') == userId
+        && after.role == partnerRole
+        && after.matchedAt == request.time
+        && after.matchedBy == request.auth.uid;
+    }
+
+    function validNewPair(userId, ownRole, ownField, partnerRole, partnerField) {
+      let data = request.resource.data;
+      let partnerId = data.get(ownField, '');
+      return resource.data.role == ownRole
+        && resource.data.get(ownField, null) in [null, '']
+        && resource.data.get(partnerField, null) in [null, '']
+        && data.diff(resource.data).affectedKeys()
+          .hasOnly([ownField, 'matchedAt', 'matchedBy'])
+        && requiredText(data, ownField, 128)
+        && partnerId != userId
+        && data.matchedAt is timestamp
+        && data.matchedAt == request.time
+        && data.matchedBy == request.auth.uid
+        && reciprocalNewPair(userId, partnerId, partnerRole, ownField, partnerField);
+    }
+
+    function validAdminPairing(userId) {
+      return isAdmin() && (
+        validNewPair(userId, 'mentor', 'menteeId', 'mentee', 'mentorId')
+        || validNewPair(userId, 'mentee', 'mentorId', 'mentor', 'menteeId')
+      );
+    }
+
     match /users/{userId} {
       allow get: if ownsProfile(userId)
+        || isAdmin()
         || canReadPartner(userId);
+
+      // Admin search must query only mentor/mentee profiles.
+      allow list: if isAdmin()
+        && resource.data.role in ['mentor', 'mentee'];
 
       allow create: if ownsProfile(userId)
         && validProfile(request.resource.data);
 
-      allow update: if ownsProfile(userId)
-        && validProfileUpdate(request.resource.data);
+      allow update: if (
+          ownsProfile(userId) && validProfileUpdate(request.resource.data)
+        ) || validAdminPairing(userId);
 
-      // Clients cannot change roles, email, pairing IDs, or createdAt.
-      allow list, delete: if false;
+      // Roles, email, and createdAt remain immutable; pairing IDs are admin-only.
+      allow delete: if false;
     }
 
     match /goals/{goalId} {
