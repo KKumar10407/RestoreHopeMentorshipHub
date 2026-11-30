@@ -6,7 +6,7 @@ interface ActionCardProps {
 
 const ActionCard = ({ taskNum, label, onClick}: ActionCardProps) => {
     return (
-        <button 
+        <button
             onClick={onClick}
             className="flex w-full flex-1 gap-6 items-center rounded-3xl border border-transparent bg-[#FFF9FF] px-8 py-6 text-left shadow-sm"
         >

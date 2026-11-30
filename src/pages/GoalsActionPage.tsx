@@ -1,13 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 // import { useNavigate } from "react-router";
-import { onAuthStateChanged } from "firebase/auth";
-import ActionCard from '../components/ActionCard'; 
+import ActionCard from '../components/ActionCard';
 import GoalCompleteCard from "../components/GoalCompleteCard";
 import TaskSections from "../components/TaskSections.tsx";
 //import NavBar from "../components/NavBar";
-import type { Goal } from "../GoalsData"
-import { addGoal, logMeeting, setGoalCompleted, subscribeMentorGoals } from "../GoalsData";
-import { auth } from "../firebaseConfig";
+import { useMentorGoals } from "../GoalsHandler";
+import { addGoal, logMeeting, setGoalCompleted } from "../GoalsData";
 import { AddGoalModal, LogMeetingModal, UpdateGoalModal } from "../components/GoalModals";
 
 // interface CardTemplate {
@@ -36,30 +34,15 @@ interface GoalsActionPageProps {
 
 const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageProps) => {
     const [openCard, setOpenCard] = useState<string | null>(null);
-    const [uid, setUid] = useState("");
-    const [goals, setGoals] = useState<Goal[]>([]); //have an array for allthe goals
     const [notice, setNotice] = useState("");
-
-    useEffect(() => {
-        return onAuthStateChanged(auth, (user) => setUid(user?.uid ?? ""));
-    }, []);
-
-    useEffect(() => {
-        if (!uid) return;
-        return subscribeMentorGoals(uid, setGoals, () =>
-            setNotice("Unable to load your goals. Check your connection and refresh.")
-        );
-    }, [uid]);
-
-    // Once the mentor has goals, the circle shows the real completion rate.
-    const completedCount = goals.filter((goal) => goal.completed).length;
-    const shownPercent = goals.length > 0 ? Math.round((completedCount / goals.length) * 100) : percent;
+    const { mentorId, goals, percent: goalPercent, error, loading, unpaired } = useMentorGoals();
+    const shownPercent = goals.length > 0 ? goalPercent : percent;
 
     const closeCard = () => setOpenCard(null);
 
     function requireUid() {
-        if (!uid) throw new Error("Not signed in.");
-        return uid;
+        if (!mentorId) throw new Error("Your mentor match has not been assigned yet.");
+        return mentorId;
     }
 
     async function handleLogMeeting(date: string, duration: string, notes: string) {
@@ -76,15 +59,21 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
         await setGoalCompleted(goalId, completed);
         setNotice("Goal updated.");
     }
-    
+
 
     return (
         <div className="bg-[#F2DDF2]">
-        <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-hidden md:px-48">            
+        <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-hidden md:px-48">
             <h1 className="text-4xl text-[#39263F] font-bold my-10">
                 GOALS
             </h1>
 
+            {error && (
+                <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>
+            )}
+            {unpaired && (
+                <p role="status" className="mb-4 text-sm text-[#39263F]">Mentor match coming soon...</p>
+            )}
             {notice && (
                 <p role="status" className="mb-4 text-sm text-[#39263F]">
                     {notice}
@@ -104,28 +93,43 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                             key={action.id}
                             taskNum={i + 1}
                             label={action.label}
-                            onClick={() => {setNotice(""); setOpenCard(action.id)}}
+                            onClick={() => {
+                                if (loading) {
+                                    setNotice("Loading your goals. Please try again shortly.");
+                                    return;
+                                }
+                                if (unpaired || !mentorId) {
+                                    setNotice("Your mentor match has not been assigned yet.");
+                                    return;
+                                }
+                                if (error) {
+                                    setNotice(error);
+                                    return;
+                                }
+                                setNotice("");
+                                setOpenCard(action.id);
+                            }}
                         />
                     ))}
                 </div>
 
                 {/* <div className="flex min-h-0 flex-col font-semibold gap-5 md:w-3/5">
-                    <ActionCard 
-                        taskNum={1} 
-                        label="LOG MEETING" 
-                        onClick={() => setOpenCard('meeting')} 
+                    <ActionCard
+                        taskNum={1}
+                        label="LOG MEETING"
+                        onClick={() => setOpenCard('meeting')}
                     />
 
-                    <ActionCard 
-                        taskNum={2} 
-                        label="ADD GOAL" 
-                        onClick={() => setOpenCard('add')} 
+                    <ActionCard
+                        taskNum={2}
+                        label="ADD GOAL"
+                        onClick={() => setOpenCard('add')}
                     />
 
-                    <ActionCard 
-                        taskNum={3} 
-                        label="UPDATE GOAL" 
-                        onClick={() => setOpenCard('update')} 
+                    <ActionCard
+                        taskNum={3}
+                        label="UPDATE GOAL"
+                        onClick={() => setOpenCard('update')}
                     />
                 </div> */}
 
