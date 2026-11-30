@@ -11,6 +11,7 @@ import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
 import MyMentor from "./pages/MyMentor";
 import Profile from "./pages/Profile";
+import AdminProfilePage from "./pages/AdminProfilePage";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import LoginSelection from "./pages/LoginSelection";
@@ -88,6 +89,7 @@ export default function App() {
         }
       >
         <Route path="/admin-matching" element={<AdminMatching />} />
+        <Route path="/admin/profiles/:userId" element={<AdminProfilePage />} />
         <Route path="/match-details/:id" element={<MatchDetails />} />
         <Route path="/admin-goals" element={<AdminGoalsView />} />
       </Route>
