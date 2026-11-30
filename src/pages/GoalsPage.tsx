@@ -69,27 +69,30 @@ const GoalsPage = () => {
               </p>
             )}
 
-            <div className="flex flex-col gap-3">
-              {loading ? (
-                <p role="status" className="text-sm text-[#39263F]">Loading goals…</p>
-              ) : goals.length === 0 ? (
-                <div className={emptyState}>No goals yet. Add one from your dashboard!</div>
-              ) : (
-              goals.map((goal) => (
-                <div
-                  key={goal.id}
-                  className="flex items-center justify-between bg-[#FFF9FF] px-5 py-4 text-[#39263F]"
-                >
-                  <div>
-                    <p className="text-lg">{goal.title}</p>
-                    <p className="text-sm">CREATED {formatMillisecs(goal.createdAt)}</p>
-                    {goal.date && <p className="text-sm">TARGET: {formatSavedDate(goal.date)}</p>}
+            <div className="max-h-[55vh] overflow-y-auto pl-2 [direction:rtl] [scrollbar-color:#c9a8cd_transparent] [scrollbar-width:thick]">
+              <div className="flex flex-col gap-3 [direction:ltr]">
+                {loading ? (
+                  <p role="status" className="text-sm text-[#39263F]">Loading goals…</p>
+                ) : goals.length === 0 ? (
+                  <div className={emptyState}>No goals yet. Add one from your dashboard!</div>
+                ) : (
+                goals.map((goal) => (
+                  <div
+                    key={goal.id}
+                    className="flex items-center justify-between bg-[#FFF9FF] px-5 py-4 text-[#39263F]"
+                  >
+                    <div>
+                      <p className="text-lg">{goal.title}</p>
+                      <p className="text-sm">CREATED {formatMillisecs(goal.createdAt)}</p>
+                      {goal.date && <p className="text-sm">TARGET: {formatSavedDate(goal.date)}</p>}
+                    </div>
+                    <p className="text-sm">
+                      {goal.completed ? "COMPLETED" : "NOT COMPLETED"}
+                    </p>
+                  
                   </div>
-                  <p className="text-sm">
-                    {goal.completed ? "COMPLETED" : "NOT COMPLETED"}
-                  </p>
-                </div>
-              )))}
+                )))}
+              </div>  
             </div>
           </div>
         </div>
