@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 // import { useNavigate } from "react-router";
+import { onAuthStateChanged } from "firebase/auth";
 import ActionCard from '../components/ActionCard'; 
 import GoalCompleteCard from "../components/GoalCompleteCard";
 import TaskSections from "../components/TaskSections.tsx";
 //import NavBar from "../components/NavBar";
+import type { Goal } from "../GoalsData.tsx"
+import { addGoal, logMeeting, setGoalCompleted, subscribeMentorGoals } from "../GoalsData";
+import { auth } from "../firebaseConfig";
+import { AddGoalModal, LogMeetingModal, UpdateGoalModal } from "../components/GoalModals";
 
 // interface CardTemplate {
 //     id: 'meeting' | 'add' | 'update';
@@ -31,7 +36,48 @@ interface GoalsActionPageProps {
 
 const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageProps) => {
     const [openCard, setOpenCard] = useState<string | null>(null);
+    const [uid, setUid] = useState("");
+    const [goals, setGoals] = useState<Goal[]>([]); //have an array for allthe goals
+    const [notice, setNotice] = useState("");
+
+    useEffect(() => {
+        return onAuthStateChanged(auth, (user) => setUid(user?.uid ?? ""));
+    }, []);
+
+    useEffect(() => {
+        if (!uid) return;
+        return subscribeMentorGoals(uid, setGoals, () =>
+            setNotice("Unable to load your goals. Check your connection and refresh.")
+        );
+    }, [uid]);
+
+    // Once the mentor has goals, the circle shows the real completion rate.
+    const completedCount = goals.filter((goal) => goal.completed).length;
+    const shownPercent = goals.length > 0 ? Math.round((completedCount / goals.length) * 100) : percent;
+
+    const closeCard = () => setOpenCard(null);
+
+    function requireUid() {
+        if (!uid) throw new Error("Not signed in.");
+        return uid;
+    }
+
+    async function handleLogMeeting(date: string, duration: string, notes: string) {
+        await logMeeting(requireUid(), date, duration, notes);
+        setNotice("Meeting saved.");
+    }
+
+    async function handleAddGoal(title: string, targetDate: string) {
+        await addGoal(requireUid(), title, targetDate);
+        setNotice("Goal added.");
+    }
+
+    async function handleUpdateGoal(goalId: string, completed: boolean) {
+        await setGoalCompleted(goalId, completed);
+        setNotice("Goal updated.");
+    }
     
+
     return (
         <div className="bg-[#F2DDF2]">
         <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-hidden md:px-48">            
@@ -39,11 +85,17 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                 GOALS
             </h1>
 
+            {notice && (
+                <p role="status" className="mb-4 text-sm text-[#39263F]">
+                    {notice}
+                </p>
+            )}
+
             <div className="flex min-h-0 flex-1 flex-col gap-10 md:flex-row">
 
                 <div className="flex md:min-h-0 md:w-2/5">
                     {/* Change number here tochange percentage */}
-                    <GoalCompleteCard percent={percent} />
+                    <GoalCompleteCard percent={shownPercent} />
                 </div>
 
                 <div className="flex flex-col font-semibold gap-5 md:min-h-0 md:w-3/5">
@@ -52,7 +104,7 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                             key={action.id}
                             taskNum={i + 1}
                             label={action.label}
-                            onClick={() => setOpenCard(action.id)}
+                            onClick={() => {setNotice(""); setOpenCard(action.id)}}
                         />
                     ))}
                 </div>
@@ -79,7 +131,7 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
 
 
             </div>
-            {openCard && (
+            {/* {openCard && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6"
                     onClick={() => setOpenCard(null)}
@@ -102,7 +154,18 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                         </button>
                     </div>
                 </div>
+            )} */}
+
+            {openCard === "meeting" && (
+                <LogMeetingModal onClose={closeCard} onLogMeeting={handleLogMeeting} />
             )}
+            {openCard === "add" && (
+                <AddGoalModal onClose={closeCard} onAddGoal={handleAddGoal} />
+            )}
+            {openCard === "update" && (
+                <UpdateGoalModal onClose={closeCard} goals={goals} onUpdateGoal={handleUpdateGoal} />
+            )}
+
         </div>
 
         {/* Volunteer tasks + mentee action items sit below the designed dashboard screen */}
