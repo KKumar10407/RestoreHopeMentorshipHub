@@ -34,18 +34,35 @@ const GoalsPage = () => {
   // const completedCount = goals.filter((g) => g.completed).length;
   // const percent = Math.round((completedCount / goals.length) * 100);
 
-  const { goals, completedCount, percent, error, loading, signedOut } = useMentorGoals();
+  const { goals, completedCount, percent, error, loading, signedOut, hasMentee } = useMentorGoals();
 
-    if (signedOut){
-      return <Navigate to="/login" replace />;
-    }
+  if (signedOut){
+    return <Navigate to="/login" replace />;
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F2DDF2] flex items-center justify-center">
+        <p>Loading goals...</p>
+      </div>
+    );
+  }
+
+  if (!hasMentee) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F2DDF2] px-6">
+        <h1 className="text-center text-3xl font-semibold uppercase text-[#39263F]">
+          Mentee match coming soon...
+        </h1>
+      </div>
+    );
+  }
 
   //In case if no goals have been made yet
   const emptyState = "bg-[#FFF9FF] px-5 py-4 text-sm text-[#39263F]/70";
 
   return (
     <div className="min-h-screen bg-[#F2DDF2]">
-      {/* <NavBar /> */}
 
       <div className="px-16 py-10">
         <h1 className="mb-12 text-3xl font-bold text-[#39263F]">GOALS</h1>

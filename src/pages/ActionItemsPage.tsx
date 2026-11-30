@@ -124,8 +124,19 @@ const ActionItemsPage = () => {
     return <Navigate to="/login" replace />;
   }
 
-  const completedCount = items.filter((item) => item.status === "completed").length;
-  const emptyState = "bg-[#FFF9FF] px-5 py-4 text-sm text-[#39263F]/70";
+    const completedCount = items.filter((item) => item.status === "completed").length;
+    const emptyState = "bg-[#FFF9FF] px-5 py-4 text-sm text-[#39263F]/70";
+
+    if (!hasMentee) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-[#F2DDF2] px-6">
+            <h1 className="text-center text-3xl font-semibold uppercase text-[#39263F]">
+                Mentee match coming soon...
+            </h1>
+            </div>
+        );
+    }
+
 
   return (
     <div className="min-h-screen bg-[#F2DDF2]">

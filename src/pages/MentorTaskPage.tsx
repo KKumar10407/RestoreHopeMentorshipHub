@@ -73,7 +73,8 @@ const MentorTaskPage = () => {
               claimedBy: d.data().claimedBy ?? null,
             }))
           );
-        } catch (cause) {
+        } 
+        catch (cause) {
           console.error("Loading volunteer tasks failed:", cause);
           setError("Unable to load volunteer tasks. Please refresh and try again.");
         }

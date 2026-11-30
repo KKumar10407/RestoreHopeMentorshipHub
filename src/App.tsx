@@ -24,12 +24,13 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/profile" element={<Profile />} />
-      <Route path="/actions" element={<ActionItemsPage />} />
+      
 
       <Route element={<GoalsLayout />}>
         <Route path="/" element={<GoalsActionPage />} />
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/tasks" element={<MentorTaskPage />} />
+        <Route path="/actions" element={<ActionItemsPage />} />
       </Route>
     </Routes>
   );
