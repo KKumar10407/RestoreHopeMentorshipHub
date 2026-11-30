@@ -1,15 +1,20 @@
 import { Routes, Route, Outlet, Link } from "react-router";
-import GoalsActionPage from "./pages/GoalsActionPage";
-import GoalsPage from "./pages/GoalsPage";
+
 import NavBar from "./components/NavBar";
+import Goals from "./components/Goals";
+import MenteeGoals from "./components/MenteeGoals";
+import AdminMatching from "./components/AdminMatching";
+import MatchDetails from "./components/MatchDetails";
+import AdminGoalsView from "./components/AdminGoalsView";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import GoalsActionPage from "./pages/GoalsActionPage";
 import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import LoginSelection from "./pages/LoginSelection";
-import ProtectedRoute from "./components/ProtectedRoute";
 
-// Shared navbar for the task and goal pages.
-function GoalsLayout() {
+function DashboardLayout() {
   return (
     <>
       <NavBar />
@@ -21,28 +26,57 @@ function GoalsLayout() {
 export default function App() {
   return (
     <Routes>
+      {/* Public pages */}
       <Route path="/login" element={<LoginSelection />} />
       <Route path="/login/form" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
 
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute allowedRoles={["mentor", "mentee"]}>
-            <Profile />
-          </ProtectedRoute>
-        }
-      />
-
+      {/* Pages shared by mentors and mentees */}
       <Route
         element={
           <ProtectedRoute allowedRoles={["mentor", "mentee"]}>
-            <GoalsLayout />
+            <DashboardLayout />
           </ProtectedRoute>
         }
       >
         <Route path="/" element={<GoalsActionPage />} />
-        <Route path="/goals" element={<GoalsPage />} />
+        <Route path="/goals" element={<Goals />} />
+        <Route path="/profile" element={<Profile />} />
+      </Route>
+
+      {/* Mentor dashboard */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={["mentor"]}>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/mentor-dashboard" element={<Goals />} />
+      </Route>
+
+      {/* Mentee dashboard */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={["mentee"]}>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/mentee-dashboard" element={<MenteeGoals />} />
+      </Route>
+
+      {/* Admin pages */}
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/admin-matching" element={<AdminMatching />} />
+        <Route path="/match-details/:id" element={<MatchDetails />} />
+        <Route path="/admin-goals" element={<AdminGoalsView />} />
       </Route>
 
       <Route
@@ -50,7 +84,6 @@ export default function App() {
         element={
           <main className="p-6 text-left">
             <p>Page not found.</p>
-
             <Link
               to="/profile"
               className="mt-4 inline-block underline"

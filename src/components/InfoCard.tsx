@@ -10,24 +10,36 @@ interface InfoCardProps {
   isEditing: boolean;
 }
 
-export default function InfoCard({ title, rows, isEditing }: InfoCardProps) {
+export default function InfoCard({
+  title,
+  rows,
+  isEditing,
+}: InfoCardProps) {
   return (
-    <section className="rounded-[20px] border border-[#dcc6e4] bg-[#fdf8ff] px-6 py-5">
-      <h2 className="mb-3 text-[1.1rem] font-semibold uppercase">{title}</h2>
+    <section className="h-full rounded-2xl border border-[#e2cbe7] bg-[#fffaff] p-4 text-[#3c2941] sm:p-5">
+      <h2 className="mb-2 text-base font-semibold uppercase leading-6 sm:text-lg">
+        {title}
+      </h2>
+
       <dl>
         {rows.map((row) => (
           <div
             key={row.label}
-            className="border-b border-[#dcc6e4] py-2.5 last:border-b-0 last:pb-0"
+            className="border-b border-[#e2cbe7] py-2 last:border-b-0 last:pb-0"
           >
-            <dt className="text-xs uppercase">{row.label}</dt>
-            <dd className="mt-1 min-h-[1.4rem] text-[0.95rem]">
+            <dt className="text-[11px] uppercase leading-4 sm:text-xs">
+              {row.label}
+            </dt>
+
+            <dd className="m-0 mt-1 min-h-5 break-words text-sm leading-5">
               {isEditing ? (
                 <input
-                  className="w-full rounded-md border border-[#dcc6e4] bg-white px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b3f73]"
+                  className="w-full min-w-0 rounded-md border border-[#e2cbe7] bg-white px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b3f73]"
                   value={row.value}
                   aria-label={row.label}
-                  onChange={(e) => row.onChange(e.target.value)}
+                  onChange={(event) =>
+                    row.onChange(event.target.value)
+                  }
                 />
               ) : (
                 row.value || "..."
