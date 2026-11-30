@@ -5,7 +5,7 @@ import ActionCard from '../components/ActionCard';
 import GoalCompleteCard from "../components/GoalCompleteCard";
 import TaskSections from "../components/TaskSections.tsx";
 //import NavBar from "../components/NavBar";
-import type { Goal } from "../GoalsData.tsx"
+import type { Goal } from "../GoalsData"
 import { addGoal, logMeeting, setGoalCompleted, subscribeMentorGoals } from "../GoalsData";
 import { auth } from "../firebaseConfig";
 import { AddGoalModal, LogMeetingModal, UpdateGoalModal } from "../components/GoalModals";

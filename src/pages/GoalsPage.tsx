@@ -1,24 +1,47 @@
 //import NavBar from "../components/NavBar";
 import GoalCompleteGraph from "../components/GoalCompleteGraph";
+import { useMentorGoals } from "../GoalsHandler";
+import { Navigate } from "react-router";
+// interface Goal {
+//   id: number;
+//   title: string;
+//   createdAt: string;
+//   completed: boolean;
+// }
 
-interface Goal {
-  id: number;
-  title: string;
-  createdAt: string;
-  completed: boolean;
+// // Placeholder data. Later this can come from Firebase.
+// const goals: Goal[] = [
+//   { id: 1, title: "GOAL 1", createdAt: "NOV 18, 2026", completed: true },
+//   { id: 2, title: "GOAL 2", createdAt: "NOV 16, 2026", completed: false },
+//   { id: 3, title: "GOAL 3", createdAt: "NOV 14, 2026", completed: false },
+//   { id: 4, title: "GOAL 4", createdAt: "NOV 12, 2026", completed: false },
+// ];
+
+function formatMillisecs(ms: number) {
+  return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase();
 }
 
-// Placeholder data. Later this can come from Firebase.
-const goals: Goal[] = [
-  { id: 1, title: "GOAL 1", createdAt: "NOV 18, 2026", completed: true },
-  { id: 2, title: "GOAL 2", createdAt: "NOV 16, 2026", completed: false },
-  { id: 3, title: "GOAL 3", createdAt: "NOV 14, 2026", completed: false },
-  { id: 4, title: "GOAL 4", createdAt: "NOV 12, 2026", completed: false },
-];
+function formatSavedDate(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match){
+    return value;
+  }
+    return formatMillisecs(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime());
+}
+
 
 const GoalsPage = () => {
-  const completedCount = goals.filter((g) => g.completed).length;
-  const percent = Math.round((completedCount / goals.length) * 100);
+  // const completedCount = goals.filter((g) => g.completed).length;
+  // const percent = Math.round((completedCount / goals.length) * 100);
+
+  const { goals, completedCount, percent, error, loading, signedOut } = useMentorGoals();
+
+    if (signedOut){
+      return <Navigate to="/login" replace />;
+    }
+
+  //In case if no goals have been made yet
+  const emptyState = "bg-[#FFF9FF] px-5 py-4 text-sm text-[#39263F]/70";
 
   return (
     <div className="min-h-screen bg-[#F2DDF2]">
@@ -39,21 +62,34 @@ const GoalsPage = () => {
               {completedCount} OF {goals.length} COMPLETED
             </p>
 
+            {/*Base case! In case if goals fail to load*/}
+            {error && (
+              <p role="alert" className="mb-3 text-sm text-red-700">
+                {error}
+              </p>
+            )}
+
             <div className="flex flex-col gap-3">
-              {goals.map((goal) => (
+              {loading ? (
+                <p role="status" className="text-sm text-[#39263F]">Loading goals…</p>
+              ) : goals.length === 0 ? (
+                <div className={emptyState}>No goals yet. Add one from your dashboard!</div>
+              ) : (
+              goals.map((goal) => (
                 <div
                   key={goal.id}
                   className="flex items-center justify-between bg-[#FFF9FF] px-5 py-4 text-[#39263F]"
                 >
                   <div>
                     <p className="text-lg">{goal.title}</p>
-                    <p className="text-sm">CREATED {goal.createdAt}</p>
+                    <p className="text-sm">CREATED {formatMillisecs(goal.createdAt)}</p>
+                    {goal.date && <p className="text-sm">TARGET: {formatSavedDate(goal.date)}</p>}
                   </div>
                   <p className="text-sm">
                     {goal.completed ? "COMPLETED" : "NOT COMPLETED"}
                   </p>
                 </div>
-              ))}
+              )))}
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@ import {
   serverTimestamp,
   updateDoc,
   where,
+  Timestamp,
 } from "firebase/firestore";
 import { db } from "./firebaseConfig";
 
@@ -16,6 +17,20 @@ export interface Goal {
   title: string;
   date: string;
   completed: boolean;
+  createdAt: number;
+}
+
+//this interface helps record the timestamp
+export interface Meeting {
+  id: string;
+  date: string;
+  duration: string;
+  notes: string;
+  createdAt: number;
+}
+
+function toMillis(value: unknown): number {
+  return value instanceof Timestamp ? value.toMillis() : Date.now();
 }
 
 export async function addGoal(mentorId: string, title: string, date: string) {
@@ -63,15 +78,42 @@ export function subscribeMentorGoals(
           title: String(data.title ?? ""),
           date: String(data.date ?? ""),
           completed: Boolean(data.completed),
+          createdAt: toMillis(data.createdAt),
         };
       });
-      goals.sort(
-        (a, b) => Number(a.completed) - Number(b.completed) || a.title.localeCompare(b.title)
-      );
+      goals.sort((a, b) => b.createdAt - a.createdAt);
       onData(goals);
     },
     (cause) => {
       console.error("Failed to load goals:", cause);
+      onError();
+    }
+  );
+}
+
+export function subscribeMentorMeetings(
+  mentorId: string,
+  onData: (meetings: Meeting[]) => void,
+  onError: () => void
+) {
+  return onSnapshot(
+    query(collection(db, "meetings"), where("mentorId", "==", mentorId)),
+    (snapshot) => {
+      const meetings = snapshot.docs.map((item) => {
+        const data = item.data();
+        return {
+          id: item.id,
+          date: String(data.date ?? ""),
+          duration: String(data.duration ?? ""),
+          notes: String(data.notes ?? ""),
+          createdAt: toMillis(data.createdAt),
+        };
+      });
+      meetings.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+      onData(meetings);
+    },
+    (cause) => {
+      console.error("Failed to load meetings:", cause);
       onError();
     }
   );

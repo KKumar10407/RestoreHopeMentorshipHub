@@ -70,7 +70,7 @@ const TaskSections = () => {
               id: d.id,
               title: d.data().title ?? "",
               description: d.data().description ?? "",
-              claimedBy: d.data().claimedBy ?? null,
+              claimedBy: d.data().claimedBy || null,
             }))
           );
         } catch (cause) {
@@ -128,7 +128,7 @@ const TaskSections = () => {
       // The transaction re-reads teh task, so two mentors can't both claim it.
       const claimedBy = await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(taskRef);
-        const current: string | null = snapshot.data()?.claimedBy ?? null;
+        const current: string | null = snapshot.data()?.claimedBy || null;
 
         if (current === null) {
           transaction.update(taskRef, { claimedBy: uid, claimedAt: serverTimestamp() });
@@ -178,8 +178,11 @@ const TaskSections = () => {
   }
 
   // Not signed in or not a mentor: show nothing here. The dashboard itself is unchanged.
-  if (loading || !uid || !isMentor) {
+  if (loading || !uid) {
     return null;
+  }
+  if (!isMentor) {
+    return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null;
   }
 
   return (
