@@ -6,7 +6,6 @@ import { doc, getDocFromServer } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 import type { Role } from "../types";
 
-
 type AccessRole = Role | "admin";
 
 type ProtectedRouteProps = {
@@ -70,7 +69,7 @@ export default function ProtectedRoute({
           doc(db, "users", userId)
         );
 
-        // Ignore results belonging to an old account or an old request.
+        // Ignore results belonging to an old account or request.
         if (
           !active ||
           requestId !== requestNumber ||
@@ -149,7 +148,7 @@ export default function ProtectedRoute({
   if (access.status === "loading") {
     return (
       <p role="status" className="p-6">
-        Checking your account access…
+        Checking your account access...
       </p>
     );
   }
@@ -157,8 +156,7 @@ export default function ProtectedRoute({
   if (access.status === "missing-profile") {
     return (
       <AccessNotice title="Complete your registration">
-        <p>
-        </p>
+        <p></p>
 
         <Link
           to="/signup"
@@ -192,7 +190,7 @@ export default function ProtectedRoute({
   if (auth.currentUser?.uid !== access.uid) {
     return (
       <p role="status" className="p-6">
-        Checking your account access…
+        Checking your account access...
       </p>
     );
   }

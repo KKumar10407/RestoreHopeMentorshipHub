@@ -170,6 +170,7 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
       } catch (cause) {
         if (!cancelled) {
           console.error("Profile loading failed:", cause);
+
           setError(
             "We couldn't load your profile. Check your connection and try again."
           );
@@ -197,6 +198,7 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
 
     setError("");
     setMessage("");
+
     setProfile((previous) => ({
       ...previous,
       [key]: value,
@@ -357,15 +359,15 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
     (ownerUid !== "" && auth.currentUser?.uid !== ownerUid)
   ) {
     return (
-      <main className="p-6">
-        <p role="status">Loading your profile…</p>
+      <main className="min-h-[calc(100svh-5rem)] bg-[#f1def1] p-6 text-[#3c2941]">
+        <p role="status">Loading your profile...</p>
       </main>
     );
   }
 
   if (!ownerUid) {
     return (
-      <main className="p-6 text-left">
+      <main className="min-h-[calc(100svh-5rem)] bg-[#f1def1] p-6 text-left text-[#3c2941]">
         <p role="alert">
           {error || "Your profile could not be loaded."}
         </p>
@@ -394,7 +396,7 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
   }
 
   return (
-    <main className="min-h-screen bg-[#eddcf2] px-4 pb-12 pt-6 text-[#3a2540] [&_h1]:text-[#3a2540]! [&_h2]:text-[#3a2540]! [&_h3]:text-[#3a2540]!">
+    <main className="min-h-[calc(100svh-5rem)] bg-[#f1def1] px-4 pb-8 pt-6 text-[#3c2941] [&_h1]:text-[#3c2941]! [&_h2]:text-[#3c2941]! [&_h3]:text-[#3c2941]!">
       <div className="mx-auto flex max-w-[1000px] flex-col gap-6">
         {error && (
           <p role="alert" className="text-sm text-red-700">
@@ -404,7 +406,7 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
 
         {saving && (
           <p role="status" className="text-sm">
-            Saving…
+            Saving...
           </p>
         )}
 

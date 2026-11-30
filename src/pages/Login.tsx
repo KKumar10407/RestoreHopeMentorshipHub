@@ -8,12 +8,19 @@ import {
   signOut,
 } from "firebase/auth";
 import type { User } from "firebase/auth";
+import { doc, getDocFromServer } from "firebase/firestore";
 import { FcGoogle } from "react-icons/fc";
 import { FaApple } from "react-icons/fa6";
-import { auth } from "../firebaseConfig";
+import { auth, db } from "../firebaseConfig";
 import logo from "../assets/RestoreHopeLogo.png";
 
-type AuthAction = "login" | "logout";
+type AuthAction = "login" | "logout" | "dashboard";
+
+const DASHBOARD_PATHS = {
+  mentor: "/mentor-dashboard",
+  mentee: "/mentee-dashboard",
+  admin: "/admin-matching",
+};
 
 export default function Login() {
   const navigate = useNavigate();
@@ -53,7 +60,7 @@ export default function Login() {
     };
   }, []);
 
-  // Prevent overlapping login and logout requests.
+  // Prevent overlapping requests.
   function beginAction(action: AuthAction): boolean {
     if (!mounted.current || requestInProgress.current) {
       return false;
@@ -71,6 +78,59 @@ export default function Login() {
 
     if (mounted.current) {
       setPendingAction(null);
+    }
+  }
+
+  // Choose the destination using the account's saved role.
+  async function openSavedDashboard(userId: string) {
+    try {
+      const profile = await getDocFromServer(
+        doc(db, "users", userId)
+      );
+
+      // Ignore results for an old account or an unmounted page.
+      if (
+        !mounted.current ||
+        auth.currentUser?.uid !== userId
+      ) {
+        return;
+      }
+
+      if (!profile.exists()) {
+        // ProtectedRoute will show the registration notice.
+        void navigate("/profile", { replace: true });
+        return;
+      }
+
+      const savedRole: unknown = profile.data().role;
+
+      if (
+        savedRole !== "mentor" &&
+        savedRole !== "mentee" &&
+        savedRole !== "admin"
+      ) {
+        setError(
+          "Your account's access has not been configured correctly. Contact program staff."
+        );
+        return;
+      }
+
+      void navigate(DASHBOARD_PATHS[savedRole], {
+        replace: true,
+      });
+    } catch (cause) {
+      if (
+        !mounted.current ||
+        auth.currentUser?.uid !== userId
+      ) {
+        return;
+      }
+
+      console.error("Dashboard lookup failed:", cause);
+
+      setError(
+        "You are signed in, but we couldn't load your account access. Check your connection and try Open Dashboard again."
+      );
     }
   }
 
@@ -96,8 +156,7 @@ export default function Login() {
         mounted.current &&
         auth.currentUser?.uid === credential.user.uid
       ) {
-        // ProtectedRoute checks the saved role before showing the page.
-        void navigate("/", { replace: true });
+        await openSavedDashboard(credential.user.uid);
       }
     } catch (cause) {
       console.error("Login failed:", cause);
@@ -132,12 +191,23 @@ export default function Login() {
     }
   }
 
-  function handleOpenDashboard() {
-    if (!mounted.current || requestInProgress.current) {
+  async function handleOpenDashboard() {
+    if (!beginAction("dashboard")) {
       return;
     }
 
-    void navigate("/", { replace: true });
+    try {
+      const currentUser = auth.currentUser;
+
+      if (!currentUser) {
+        void navigate("/login", { replace: true });
+        return;
+      }
+
+      await openSavedDashboard(currentUser.uid);
+    } finally {
+      finishAction();
+    }
   }
 
   async function handleLogout() {
@@ -180,9 +250,7 @@ export default function Login() {
           <section className="rounded-xl bg-[#fffaff] p-6 text-center">
             <p className="font-semibold">You are signed in as:</p>
 
-            <p className="mt-2! break-words">
-              {user.email}
-            </p>
+            <p className="mt-2! break-words">{user.email}</p>
 
             <div className="mt-6 flex flex-col items-center gap-3">
               <button
@@ -191,7 +259,8 @@ export default function Login() {
                 disabled={saving}
                 className="rounded-lg bg-[#b8dedb] px-8 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {pendingAction === "login"
+                {pendingAction === "login" ||
+                pendingAction === "dashboard"
                   ? "OPENING DASHBOARD..."
                   : "OPEN DASHBOARD"}
               </button>
