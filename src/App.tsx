@@ -9,6 +9,7 @@ import AdminGoalsView from "./components/AdminGoalsView";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 import GoalsActionPage from "./pages/GoalsActionPage";
+import GoalsPage from "./pages/GoalsPage";
 import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
@@ -40,7 +41,13 @@ export default function App() {
         }
       >
         <Route path="/" element={<GoalsActionPage />} />
-        <Route path="/goals" element={<Goals />} />
+
+        {/* Original list layout with live Firebase data */}
+        <Route path="/goals" element={<GoalsPage />} />
+
+        {/* Christa's existing goal and meeting forms */}
+        <Route path="/goals/manage" element={<Goals />} />
+
         <Route path="/profile" element={<Profile />} />
       </Route>
 
@@ -84,6 +91,7 @@ export default function App() {
         element={
           <main className="p-6 text-left">
             <p>Page not found.</p>
+
             <Link
               to="/profile"
               className="mt-4 inline-block underline"
