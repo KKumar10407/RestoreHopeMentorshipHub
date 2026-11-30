@@ -64,6 +64,7 @@ export default function App() {
         <Route path="/mentor-dashboard" element={<GoalsActionPage />} />
         <Route path="/tasks" element={<MentorTaskPage />} />
         <Route path="/action-items" element={<ActionItemsPage />} />
+        <Route path="/actions" element={<ActionItemsPage />} />
       </Route>
 
       {/* Mentee dashboard */}

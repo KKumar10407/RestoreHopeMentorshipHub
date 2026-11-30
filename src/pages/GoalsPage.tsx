@@ -1,3 +1,4 @@
+import { Navigate } from "react-router";
 import { Timestamp } from "firebase/firestore";
 import GoalCompleteGraph from "../components/GoalCompleteGraph";
 import { useMentorGoals } from "../GoalsHandler";
@@ -56,6 +57,9 @@ export default function GoalsPage() {
     loading,
     error,
     unpaired,
+    role,
+    hasMentee,
+    signedOut,
   } = useMentorGoals();
 
   const goals: Goal[] = sharedGoals.map((goal) => ({
@@ -65,6 +69,9 @@ export default function GoalsPage() {
     dueDate: formatGoalDate(goal.date),
     completed: goal.completed,
   }));
+
+  if (signedOut) return <Navigate to="/login" replace />;
+  const waitingForMentee = !loading && !error && role === "mentor" && !hasMentee;
 
   return (
     <main
@@ -90,7 +97,11 @@ export default function GoalsPage() {
           </p>
         )}
 
-        {!loading && !error && (
+        {waitingForMentee && (
+          <p role="status" className="text-sm">Mentee match coming soon...</p>
+        )}
+
+        {!loading && !error && !waitingForMentee && (
           <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
             <div className="flex justify-center">
               <GoalCompleteGraph
@@ -120,7 +131,8 @@ export default function GoalsPage() {
                   {unpaired ? "Mentor match coming soon..." : "No goals yet."}
                 </p>
               ) : (
-                <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                <div className="max-h-[55vh] overflow-y-auto pl-2 [direction:rtl] [scrollbar-color:#c9a8cd_transparent] [scrollbar-width:thick]">
+                <ul className="m-0 flex list-none flex-col gap-3 p-0 [direction:ltr]">
                   {goals.map((goal) => (
                     <li
                       key={goal.id}
@@ -152,6 +164,7 @@ export default function GoalsPage() {
                     </li>
                   ))}
                 </ul>
+                </div>
               )}
             </section>
           </div>

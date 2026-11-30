@@ -9,6 +9,8 @@ interface GoalsState {
   uid: string;
   mentorId: string;
   goals: Goal[];
+  role: "mentor" | "mentee" | null;
+  hasMentee: boolean;
   status: "loading" | "ready" | "signed-out" | "error";
   error: string;
   unpaired: boolean;
@@ -19,6 +21,8 @@ export function useMentorGoals() {
     uid: "",
     mentorId: "",
     goals: [],
+    role: null,
+    hasMentee: false,
     status: "loading",
     error: "",
     unpaired: false,
@@ -39,6 +43,8 @@ export function useMentorGoals() {
         uid,
         mentorId: "",
         goals: [],
+        role: null,
+        hasMentee: false,
         status: user ? "loading" : "signed-out",
         error: "",
         unpaired: false,
@@ -73,8 +79,16 @@ export function useMentorGoals() {
             throw new Error("Unsupported role.");
           }
 
+          const access = {
+            ...empty,
+            role: profile.role as "mentor" | "mentee",
+            hasMentee: profile.role === "mentor" &&
+              typeof profile.menteeId === "string" &&
+              profile.menteeId.trim().length > 0,
+          };
+
           if (!mentorId) {
-            setState({ ...empty, status: "ready", unpaired: true });
+            setState({ ...access, status: "ready", unpaired: true });
             return;
           }
 
@@ -82,12 +96,12 @@ export function useMentorGoals() {
             mentorId,
             (goals) => {
               if (!isCurrent()) return;
-              setState({ ...empty, mentorId, goals, status: "ready" });
+              setState({ ...access, mentorId, goals, status: "ready" });
             },
             () => {
               if (!isCurrent()) return;
               setState({
-                ...empty,
+                ...access,
                 mentorId,
                 status: "error",
                 error: "Unable to load your goals. Check your connection and refresh.",
@@ -124,6 +138,8 @@ export function useMentorGoals() {
 
   return {
     uid: state.uid,
+    role: state.role,
+    hasMentee: state.hasMentee,
     mentorId: state.mentorId,
     goals: state.goals,
     completedCount,
