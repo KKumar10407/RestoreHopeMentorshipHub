@@ -2,6 +2,7 @@ import { useState } from "react";
 // import { useNavigate } from "react-router";
 import ActionCard from '../components/ActionCard'; 
 import GoalCompleteCard from "../components/GoalCompleteCard";
+import TaskSections from "../components/TaskSections.tsx";
 //import NavBar from "../components/NavBar";
 
 // interface CardTemplate {
@@ -32,7 +33,7 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
     const [openCard, setOpenCard] = useState<string | null>(null);
     
     return (
-        
+        <div className="bg-[#F2DDF2]">
         <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-hidden md:px-48">            
             <h1 className="text-4xl text-[#39263F] font-bold my-10">
                 GOALS
@@ -103,7 +104,12 @@ const GoalsActionPage = ({ percent = 0, actions = posActions }: GoalsActionPageP
                 </div>
             )}
         </div>
-        
+
+        {/* Volunteer tasks + mentee action items sit below the designed dashboard screen */}
+        <div className="px-6 pb-10 md:px-48">
+            <TaskSections />
+        </div>
+        </div>
     );
 
 

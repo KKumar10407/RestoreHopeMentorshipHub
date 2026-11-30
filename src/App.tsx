@@ -5,6 +5,7 @@ import NavBar from "./components/NavBar";
 import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
+import MentorTaskPage from "./pages/MentorTaskPage";
 
 // Show the navbar on the task and goal pages.
 function GoalsLayout() {
@@ -26,6 +27,7 @@ export default function App() {
       <Route element={<GoalsLayout />}>
         <Route path="/" element={<GoalsActionPage />} />
         <Route path="/goals" element={<GoalsPage />} />
+        <Route path="/tasks" element={<MentorTaskPage />} />
       </Route>
     </Routes>
   );
