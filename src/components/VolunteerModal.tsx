@@ -14,7 +14,7 @@ const inputClass =
   "w-full rounded-lg border border-[#e4cce7] bg-white px-3 py-2 text-sm text-[#3c2941] focus:outline-none focus:ring-2 focus:ring-[#73457d] disabled:opacity-60";
 const labelClass = "mb-1 block text-xs font-medium uppercase text-[#3c2941]";
 
-export function VolunteerSignupModal({ onClose, tasks, onSignUp }: VolunteerSignupModalProps) {
+export function VolunteerModal({ onClose, tasks, onSignUp }: VolunteerSignupModalProps) {
   const [taskId, setTaskId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

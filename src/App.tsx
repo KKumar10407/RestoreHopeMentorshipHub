@@ -11,12 +11,12 @@ import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
 import MyMentor from "./pages/MyMentor";
 import Profile from "./pages/Profile";
+import AdminProfilePage from "./pages/AdminProfilePage";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import LoginSelection from "./pages/LoginSelection";
 import MentorTaskPage from "./pages/MentorTaskPage";
 import ActionItemsPage from "./pages/ActionItemsPage";
-import AdminProfilePage from "./pages/AdminProfilePage";
 
 function DashboardLayout() {
   return (
@@ -49,10 +49,7 @@ export default function App() {
         <Route path="/goals" element={<GoalsPage />} />
 
         {/* Shared forms use Karthik's Firebase handlers. */}
-        <Route
-          path="/goals/manage"
-          element={<GoalsActionPage />}
-        />
+        <Route path="/goals/manage" element={<GoalsActionPage />} />
 
         <Route path="/profile" element={<Profile />} />
       </Route>
@@ -65,15 +62,10 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route
-          path="/mentor-dashboard"
-          element={<GoalsActionPage />}
-        />
+        <Route path="/mentor-dashboard" element={<GoalsActionPage />} />
         <Route path="/tasks" element={<MentorTaskPage />} />
-        <Route
-          path="/action-items"
-          element={<ActionItemsPage />}
-        />
+        <Route path="/action-items" element={<ActionItemsPage />} />
+        <Route path="/actions" element={<ActionItemsPage />} />
       </Route>
 
       {/* Mentee dashboard */}
@@ -84,10 +76,7 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route
-          path="/mentee-dashboard"
-          element={<MenteeGoals />}
-        />
+        <Route path="/mentee-dashboard" element={<MenteeGoals />} />
         <Route path="/my-mentor" element={<MyMentor />} />
       </Route>
 
@@ -99,22 +88,10 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route
-          path="/admin-matching"
-          element={<AdminMatching />}
-        />
-        <Route
-          path="/admin/profiles/:userId"
-          element={<AdminProfilePage />}
-        />
-        <Route
-          path="/match-details/:id"
-          element={<MatchDetails />}
-        />
-        <Route
-          path="/admin-goals"
-          element={<AdminGoalsView />}
-        />
+        <Route path="/admin-matching" element={<AdminMatching />} />
+        <Route path="/admin/profiles/:userId" element={<AdminProfilePage />} />
+        <Route path="/match-details/:id" element={<MatchDetails />} />
+        <Route path="/admin-goals" element={<AdminGoalsView />} />
       </Route>
 
       <Route
