@@ -89,15 +89,16 @@ function readProfile(data: Record<string, unknown>): UserProfile {
 }
 
 // Include only editable text fields in the database update.
-function profileTextFields(profile: UserProfile) {
+function profileTextFields(profile: UserProfile, trim = true) {
+  const field = (value: string) => trim ? value.trim() : value;
   return {
-    name: profile.name.trim(),
-    location: profile.location.trim(),
-    favoriteColor: profile.favoriteColor.trim(),
-    personality: profile.personality.trim(),
-    interest: profile.interest.trim(),
-    goals: profile.goals.trim(),
-    hobbies: profile.hobbies.trim(),
+    name: trim ? profile.name.trim().replace(/\s+/g, " ") : profile.name,
+    location: field(profile.location),
+    favoriteColor: field(profile.favoriteColor),
+    personality: field(profile.personality),
+    interest: field(profile.interest),
+    goals: field(profile.goals),
+    hobbies: field(profile.hobbies),
   };
 }
 
@@ -124,6 +125,8 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
+  const [pairedName, setPairedName] = useState("");
+  const savedText = useRef<ReturnType<typeof profileTextFields> | null>(null);
 
   const mounted = useRef(false);
   const saveLock = useRef(false);
@@ -163,10 +166,34 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
         }
 
         const savedProfile = readProfile(snapshot.data());
+        savedText.current = profileTextFields(savedProfile, false);
 
         setProfile(savedProfile);
         setOwnerUid(user.uid);
         setError("");
+
+        const data = snapshot.data();
+        const pairedId = text(
+          savedProfile.role === "mentor" ? data.menteeId : data.mentorId
+        ).trim();
+        setPairedName(pairedId ? "Loading..." : "");
+
+        if (pairedId) {
+          try {
+            const pairedSnapshot = await getDocFromServer(doc(db, "users", pairedId));
+            if (cancelled || auth.currentUser?.uid !== user.uid) return;
+            const pairedData = pairedSnapshot.data() ?? {};
+            setPairedName(
+              text(pairedData.name).trim() ||
+              [text(pairedData.firstName), text(pairedData.lastName)].join(" ").trim()
+            );
+          } catch (cause) {
+            if (cancelled || auth.currentUser?.uid !== user.uid) return;
+            console.error("Paired profile loading failed:", cause);
+            setPairedName("Unavailable");
+            setError("Your profile loaded, but the paired profile could not be loaded.");
+          }
+        }
       } catch (cause) {
         if (!cancelled) {
           console.error("Profile loading failed:", cause);
@@ -322,8 +349,18 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
         ...details,
       }));
 
+      savedText.current = details;
       setIsEditingProfile(false);
     }
+  }
+
+  function handleCancelProfile() {
+    if (saveLock.current || !savedText.current) return;
+    const previousText = savedText.current;
+    setProfile((previous) => ({ ...previous, ...previousText }));
+    setIsEditingProfile(false);
+    setError("");
+    setMessage("");
   }
 
   async function handleAvailabilityEdit() {
@@ -424,11 +461,18 @@ export default function Profile({ role = "mentor" }: ProfileProps) {
           <div className="flex flex-col gap-6">
             <ProfileHeader
               name={profile.name}
+              pairedName={pairedName}
+              role={profile.role}
+              isSaving={saving}
               isEditing={isEditingProfile}
               onNameChange={setField("name")}
-              onToggleEdit={() => {
+              onEdit={() => {
                 void handleProfileEdit();
               }}
+              onSave={() => {
+                void handleProfileEdit();
+              }}
+              onCancel={handleCancelProfile}
             />
 
             <div className="grid gap-6 md:grid-cols-2">

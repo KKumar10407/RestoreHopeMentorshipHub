@@ -1,7 +1,6 @@
 import { Routes, Route, Outlet, Link } from "react-router";
 
 import NavBar from "./components/NavBar";
-import Goals from "./components/Goals";
 import MenteeGoals from "./components/MenteeGoals";
 import AdminMatching from "./components/AdminMatching";
 import MatchDetails from "./components/MatchDetails";
@@ -15,6 +14,8 @@ import Profile from "./pages/Profile";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
 import LoginSelection from "./pages/LoginSelection";
+import MentorTaskPage from "./pages/MentorTaskPage";
+import ActionItemsPage from "./pages/ActionItemsPage";
 
 function DashboardLayout() {
   return (
@@ -46,8 +47,8 @@ export default function App() {
         {/* Original list layout with live Firebase data */}
         <Route path="/goals" element={<GoalsPage />} />
 
-        {/* Christa's existing goal and meeting forms */}
-        <Route path="/goals/manage" element={<Goals />} />
+        {/* Shared forms use Karthik's Firebase handlers. */}
+        <Route path="/goals/manage" element={<GoalsActionPage />} />
 
         <Route path="/profile" element={<Profile />} />
       </Route>
@@ -60,7 +61,10 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route path="/mentor-dashboard" element={<Goals />} />
+        <Route path="/mentor-dashboard" element={<GoalsActionPage />} />
+        <Route path="/tasks" element={<MentorTaskPage />} />
+        <Route path="/action-items" element={<ActionItemsPage />} />
+        <Route path="/actions" element={<ActionItemsPage />} />
       </Route>
 
       {/* Mentee dashboard */}

@@ -1,33 +1,40 @@
 import { useState } from "react";
 import { LogMeetingModal, AddGoalModal, UpdateGoalModal } from "./GoalModals";
 
-interface Goal {
-  id: string;
-  title: string;
-  date: string;
-  completed: boolean;
-}
+import { useMentorGoals } from "../GoalsHandler";
+import { addGoal, logMeeting, setGoalCompleted } from "../GoalsData";
 
 const MenteeGoals = () => {
   const [activeModal, setActiveModal] = useState<"meeting" | "add" | "update" | null>(null);
-  const [goals, setGoals] = useState<Goal[]>([]);
+  const [error, setError] = useState("");
+  const { goals, mentorId, completedCount, percent: percentage, loading, unpaired, error: loadError } = useMentorGoals();
 
-  const completedCount = goals.filter((g) => g.completed).length;
-  const percentage = goals.length > 0 ? Math.round((completedCount / goals.length) * 100) : 0;
+  function requireMentorId() {
+    if (!mentorId) throw new Error("Your mentor match has not been assigned yet.");
+    return mentorId;
+  }
 
-  const handleAddGoal = (title: string, date: string) => {
-    const newGoal: Goal = {
-      id: Date.now().toString(),
-      title: title.toUpperCase(),
-      date: date.toUpperCase(),
-      completed: false,
-    };
-    setGoals([newGoal, ...goals]);
-  };
+  async function handleAddGoal(title: string, date: string) {
+    await addGoal(requireMentorId(), title.toUpperCase(), date.toUpperCase());
+  }
 
-  const toggleGoalCompletion = (id: string) => {
-    setGoals(goals.map(g => g.id === id ? { ...g, completed: !g.completed } : g));
-  };
+  async function handleLogMeeting(date: string, duration: string, notes: string) {
+    await logMeeting(requireMentorId(), date, duration, notes);
+  }
+
+  async function handleUpdateGoal(id: string, completed: boolean) {
+    await setGoalCompleted(id, completed);
+  }
+
+  function toggleGoalCompletion(id: string) {
+    const goal = goals.find((item) => item.id === id);
+    if (!goal) return;
+    setError("");
+    void handleUpdateGoal(id, !goal.completed).catch((cause) => {
+      console.error("Updating goal failed:", cause);
+      setError("Unable to update goal status. Please try again.");
+    });
+  }
 
   return (
     <div className="min-h-screen bg-[#F2E3F3] p-8 font-sans">
@@ -35,6 +42,7 @@ const MenteeGoals = () => {
         GOALS (MENTEE VIEW)
       </h1>
 
+      {(error || loadError) && <p role="alert" className="mb-4 text-sm text-red-700">{error || loadError}</p>}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-w-6xl mx-auto">
         <div className="lg:col-span-5 bg-white rounded-3xl p-8 shadow-sm flex flex-col items-center justify-between">
           <div className="w-full text-left">
@@ -127,7 +135,7 @@ const MenteeGoals = () => {
           <div className="flex flex-col gap-3">
             {goals.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 text-center text-slate-400 font-medium text-sm shadow-sm">
-                No goals added yet. Click "Add Goal" to create one!
+                {loading ? "Loading goals..." : unpaired ? "Mentor match coming soon..." : "No goals added yet. Click Add Goal to create one!"}
               </div>
             ) : (
               goals.map((goal) => (
@@ -150,9 +158,9 @@ const MenteeGoals = () => {
         </div>
       </div>
 
-      {activeModal === "meeting" && <LogMeetingModal onClose={() => setActiveModal(null)} />}
+      {activeModal === "meeting" && <LogMeetingModal onClose={() => setActiveModal(null)} onLogMeeting={handleLogMeeting} />}
       {activeModal === "add" && <AddGoalModal onClose={() => setActiveModal(null)} onAddGoal={handleAddGoal} />}
-      {activeModal === "update" && <UpdateGoalModal onClose={() => setActiveModal(null)} />}
+      {activeModal === "update" && <UpdateGoalModal onClose={() => setActiveModal(null)} goals={goals} onUpdateGoal={handleUpdateGoal} />}
     </div>
   );
 };

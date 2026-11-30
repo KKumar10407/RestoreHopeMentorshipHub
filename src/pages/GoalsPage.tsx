@@ -1,14 +1,7 @@
-import { useEffect, useState } from "react";
-import {
-  collection,
-  onSnapshot,
-  orderBy,
-  query,
-  Timestamp,
-} from "firebase/firestore";
-
-import { db } from "../firebaseConfig";
+import { Navigate } from "react-router";
+import { Timestamp } from "firebase/firestore";
 import GoalCompleteGraph from "../components/GoalCompleteGraph";
+import { useMentorGoals } from "../GoalsHandler";
 
 interface Goal {
   id: string;
@@ -21,7 +14,9 @@ interface Goal {
 function formatGoalDate(value: unknown): string {
   let date: Date;
 
-  if (value instanceof Timestamp) {
+  if (typeof value === "number") {
+    date = new Date(value);
+  } else if (value instanceof Timestamp) {
     date = value.toDate();
   } else if (typeof value === "string") {
     const text = value.trim();
@@ -55,55 +50,28 @@ function formatGoalDate(value: unknown): string {
 }
 
 export default function GoalsPage() {
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const {
+    goals: sharedGoals,
+    completedCount,
+    percent,
+    loading,
+    error,
+    unpaired,
+    role,
+    hasMentee,
+    signedOut,
+  } = useMentorGoals();
 
-  useEffect(() => {
-    // Read the same collection Christa's forms save to.
-    const goalsQuery = query(
-      collection(db, "goals"),
-      orderBy("createdAt", "desc")
-    );
+  const goals: Goal[] = sharedGoals.map((goal) => ({
+    id: goal.id,
+    title: goal.title,
+    createdAt: formatGoalDate(goal.createdAt),
+    dueDate: formatGoalDate(goal.date),
+    completed: goal.completed,
+  }));
 
-    const unsubscribe = onSnapshot(
-      goalsQuery,
-      (snapshot) => {
-        const savedGoals: Goal[] = snapshot.docs.map((goalDoc) => {
-          const data = goalDoc.data();
-
-          return {
-            id: goalDoc.id,
-            title: String(data.title ?? "UNTITLED GOAL"),
-            createdAt: formatGoalDate(data.createdAt),
-            dueDate: formatGoalDate(data.date),
-            completed: data.completed === true,
-          };
-        });
-
-        setGoals(savedGoals);
-        setError("");
-        setLoading(false);
-      },
-      (cause) => {
-        console.error("Failed to load goals:", cause);
-        setGoals([]);
-        setError(
-          "Unable to load goals. Refresh the page to try again."
-        );
-        setLoading(false);
-      }
-    );
-
-    return unsubscribe;
-  }, []);
-
-  const completedCount = goals.filter((goal) => goal.completed).length;
-
-  const percent =
-    goals.length > 0
-      ? Math.round((completedCount / goals.length) * 100)
-      : 0;
+  if (signedOut) return <Navigate to="/login" replace />;
+  const waitingForMentee = !loading && !error && role === "mentor" && !hasMentee;
 
   return (
     <main
@@ -129,7 +97,11 @@ export default function GoalsPage() {
           </p>
         )}
 
-        {!loading && !error && (
+        {waitingForMentee && (
+          <p role="status" className="text-sm">Mentee match coming soon...</p>
+        )}
+
+        {!loading && !error && !waitingForMentee && (
           <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
             <div className="flex justify-center">
               <GoalCompleteGraph
@@ -156,10 +128,11 @@ export default function GoalsPage() {
 
               {goals.length === 0 ? (
                 <p className="bg-[#FFF9FF] px-5 py-6 text-sm">
-                  No goals yet.
+                  {unpaired ? "Mentor match coming soon..." : "No goals yet."}
                 </p>
               ) : (
-                <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                <div className="max-h-[55vh] overflow-y-auto pl-2 [direction:rtl] [scrollbar-color:#c9a8cd_transparent] [scrollbar-width:thick]">
+                <ul className="m-0 flex list-none flex-col gap-3 p-0 [direction:ltr]">
                   {goals.map((goal) => (
                     <li
                       key={goal.id}
@@ -191,6 +164,7 @@ export default function GoalsPage() {
                     </li>
                   ))}
                 </ul>
+                </div>
               )}
             </section>
           </div>
