@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
-import { onAuthStateChanged } from "firebase/auth";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDocFromServer } from "firebase/firestore";
 import { MdAccountCircle } from "react-icons/md";
 import { auth, db } from "../firebaseConfig";
@@ -40,11 +40,22 @@ const NAV_LINKS: Record<NavRole, NavItem[]> = {
 };
 
 export default function NavBar() {
-  const [menu, setMenu] = useState<MenuState>({
-    status: "loading",
-  });
-
+  const navigate = useNavigate();
+  const [menu, setMenu] = useState<MenuState>({ status: "loading" });
   const [retry, setRetry] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
+  const mounted = useRef(false);
+  const logoutInProgress = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -52,9 +63,7 @@ export default function NavBar() {
 
     async function loadRole(userId: string, requestId: number) {
       try {
-        const profile = await getDocFromServer(
-          doc(db, "users", userId)
-        );
+        const profile = await getDocFromServer(doc(db, "users", userId));
 
         // Ignore results for an old account or request.
         if (
@@ -81,10 +90,7 @@ export default function NavBar() {
           return;
         }
 
-        setMenu({
-          status: "ready",
-          role: savedRole,
-        });
+        setMenu({ status: "ready", role: savedRole });
       } catch (cause) {
         if (
           !active ||
@@ -105,7 +111,6 @@ export default function NavBar() {
       }
 
       const requestId = ++requestNumber;
-
       setMenu({ status: "loading" });
 
       if (!user) {
@@ -122,6 +127,37 @@ export default function NavBar() {
     };
   }, [retry]);
 
+  async function handleLogout() {
+    if (!mounted.current || logoutInProgress.current) {
+      return;
+    }
+
+    logoutInProgress.current = true;
+    setSigningOut(true);
+    setLogoutError("");
+
+    try {
+      await signOut(auth);
+
+      // ProtectedRoute may already have redirected after sign-out.
+      if (!auth.currentUser) {
+        void navigate("/login", { replace: true });
+      }
+    } catch (cause) {
+      console.error("Logout failed:", cause);
+
+      if (mounted.current) {
+        setLogoutError("Unable to log out. Please try again.");
+      }
+    } finally {
+      logoutInProgress.current = false;
+
+      if (mounted.current) {
+        setSigningOut(false);
+      }
+    }
+  }
+
   const role = menu.status === "ready" ? menu.role : null;
   const links = role ? NAV_LINKS[role] : [];
 
@@ -134,49 +170,40 @@ export default function NavBar() {
   return (
     <nav
       aria-label="Main navigation"
-      className="relative flex min-h-20 flex-wrap items-center justify-between gap-x-4 gap-y-3 bg-[#B8DEDA] px-4 py-3 text-[#39263F] lg:h-20 lg:flex-nowrap lg:px-16 lg:py-0"
+      className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 bg-[#B8DEDA] px-4 py-3 text-[#39263F] sm:px-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:px-8"
     >
-      {/* Account controls and logout */}
+      {/* Account controls, including connected sign-in methods. */}
       <Link
         to="/login/form"
         aria-label={
-          role
-            ? `Open ${role} account controls`
-            : "Open account controls"
+          role ? `Open ${role} account controls` : "Open account controls"
         }
-        className="flex items-center gap-3 hover:underline lg:gap-4"
+        className="flex min-w-0 items-center gap-3 justify-self-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
       >
-        <MdAccountCircle
-          className="h-8 w-8 shrink-0"
-          aria-hidden="true"
-        />
-
-        <span className="whitespace-nowrap text-sm lg:text-base">
-          {greeting}
-        </span>
+        <MdAccountCircle className="h-8 w-8 shrink-0" aria-hidden="true" />
+        <span className="text-sm sm:text-base">{greeting}</span>
       </Link>
 
-      {/* Restore Hope logo */}
       <img
         src={logo}
         alt="Restore Hope"
-        className="h-14 w-14 rounded-xl shadow-md lg:absolute lg:left-1/2 lg:h-18 lg:w-18 lg:-translate-x-1/2"
+        className="h-14 w-14 rounded-xl object-contain shadow-md xl:h-18 xl:w-18"
       />
 
-      {/* Role-specific navigation */}
       <ul
         aria-busy={menu.status === "loading"}
-        className="flex w-full flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm lg:w-auto lg:justify-start lg:gap-10 lg:text-base"
+        className="col-span-2 flex min-w-0 flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm xl:col-span-1 xl:justify-end 2xl:text-base"
       >
         {menu.status === "error" ? (
           <li>
             <button
               type="button"
+              disabled={signingOut}
               onClick={() => {
                 setMenu({ status: "loading" });
                 setRetry((previous) => previous + 1);
               }}
-              className="hover:underline"
+              className="min-h-11 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
             >
               Retry menu
             </button>
@@ -187,7 +214,7 @@ export default function NavBar() {
               {link.to ? (
                 <Link
                   to={link.to}
-                  className="hover:underline"
+                  className="inline-flex min-h-11 items-center hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
                 >
                   {link.label}
                 </Link>
@@ -196,7 +223,7 @@ export default function NavBar() {
                   type="button"
                   disabled
                   title="This page is not available yet"
-                  className="cursor-not-allowed opacity-50"
+                  className="min-h-11 cursor-not-allowed opacity-50"
                 >
                   {link.label}
                 </button>
@@ -204,7 +231,31 @@ export default function NavBar() {
             </li>
           ))
         )}
+
+        {/* Available for every role, including when the menu cannot load. */}
+        <li>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={signingOut}
+            aria-busy={signingOut}
+            aria-describedby={logoutError ? "navbar-logout-error" : undefined}
+            className="min-h-11 whitespace-nowrap rounded-md border border-[#39263F]/30 px-3 py-2 font-medium hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {signingOut ? "LOGGING OUT..." : "LOG OUT"}
+          </button>
+        </li>
       </ul>
+
+      {logoutError && (
+        <p
+          id="navbar-logout-error"
+          role="alert"
+          className="col-span-full m-0! text-center text-sm text-red-800"
+        >
+          {logoutError}
+        </p>
+      )}
     </nav>
   );
 }
