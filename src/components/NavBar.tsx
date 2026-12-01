@@ -32,9 +32,9 @@ const NAV_LINKS: Record<NavRole, NavItem[]> = {
     { label: "PROFILE", to: "/profile" },
   ],
   admin: [
-   { label: "HOME", to: "/home" },         
-    { label: "MENTORS", to: "/mentors" },  // Points to AdminMentors page
-    { label: "MENTEES", to: "/mentees" },  // Points to AdminMentees page
+    { label: "HOME", to: "/home" },
+    { label: "MENTORS", to: "/mentors" },
+    { label: "MENTEES", to: "/mentees" },
     { label: "MATCHING", to: "/matching" },
   ],
 };
@@ -174,7 +174,6 @@ export default function NavBar() {
       aria-label="Main navigation"
       className="grid min-h-20 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 bg-[#B8DEDA] px-4 py-3 text-[#39263F] sm:px-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:px-8"
     >
-      {/* Account controls, including connected sign-in methods. */}
       <Link
         to="/login/form"
         aria-label={
@@ -242,7 +241,6 @@ export default function NavBar() {
           ))
         )}
 
-        {/* Available for every role, including when the menu cannot load. */}
         <li>
           <button
             type="button"

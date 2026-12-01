@@ -6,7 +6,7 @@ import AdminMatching from "./components/AdminMatching";
 import MatchDetails from "./components/MatchDetails";
 import AdminGoalsView from "./components/AdminGoalsView";
 import ProtectedRoute from "./components/ProtectedRoute";
-import AdminDashboard from "./components/AdminDashboard"
+import AdminDashboard from "./components/AdminDashboard";
 import AdminTasksDashboard from "./components/AdminTaskDashboard";
 import AdminMentees from "./components/AdminMentees";
 import AdminMentors from "./components/AdminMentors";
@@ -23,7 +23,6 @@ import LoginSelection from "./pages/LoginSelection";
 import MentorTaskPage from "./pages/MentorTaskPage";
 import ActionItemsPage from "./pages/ActionItemsPage";
 import MenteeActionItemsPage from "./pages/MenteeActionItemsPage";
-
 
 function DashboardLayout() {
   return (
@@ -51,17 +50,12 @@ export default function App() {
         }
       >
         <Route path="/" element={<GoalsActionPage />} />
-
-        {/* Original list layout with live Firebase data */}
         <Route path="/goals" element={<GoalsPage />} />
-
-        {/* Shared forms use Karthik's Firebase handlers. */}
         <Route path="/goals/manage" element={<GoalsActionPage />} />
-
         <Route path="/profile" element={<Profile />} />
       </Route>
 
-      {/* Mentor dashboard */}
+      {/* Mentor pages */}
       <Route
         element={
           <ProtectedRoute allowedRoles={["mentor"]}>
@@ -76,7 +70,7 @@ export default function App() {
         <Route path="/actions" element={<ActionItemsPage />} />
       </Route>
 
-      {/* Mentee dashboard */}
+      {/* Mentee pages */}
       <Route
         element={
           <ProtectedRoute allowedRoles={["mentee"]}>
@@ -85,7 +79,10 @@ export default function App() {
         }
       >
         <Route path="/mentee-dashboard" element={<MenteeGoals />} />
-        <Route path="/mentee/action-items" element={<MenteeActionItemsPage />} />
+        <Route
+          path="/mentee/action-items"
+          element={<MenteeActionItemsPage />}
+        />
         <Route path="/my-mentor" element={<MyMentor />} />
       </Route>
 
@@ -97,16 +94,16 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        {/* Home / Admin Dashboard */}
-        <Route path="/" element={<AdminDashboard />} />
         <Route path="/home" element={<AdminDashboard />} />
-        {/* Admin section pages */}
         <Route path="/mentors" element={<AdminMentors />} />
-         <Route path="/mentees" element={<AdminMentees />} />
+        <Route path="/mentees" element={<AdminMentees />} />
         <Route path="/matching" element={<AdminMatching />} />
         <Route path="/admin-tasks" element={<AdminTasksDashboard />} />
         <Route path="/admin-matching" element={<AdminMatching />} />
-        <Route path="/admin/profiles/:userId" element={<AdminProfilePage />} />
+        <Route
+          path="/admin/profiles/:userId"
+          element={<AdminProfilePage />}
+        />
         <Route path="/match-details/:id" element={<MatchDetails />} />
         <Route path="/admin-goals" element={<AdminGoalsView />} />
       </Route>
