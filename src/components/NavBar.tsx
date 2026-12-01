@@ -21,7 +21,7 @@ type MenuState =
 const NAV_LINKS: Record<NavRole, NavItem[]> = {
   mentor: [
     { label: "HOME", to: "/mentor-dashboard" },
-    { label: "MY MENTEE" },
+    { label: "MY MENTEE", to: "/my-mentee" },
     { label: "GOALS", to: "/goals" },
     { label: "PROFILE", to: "/profile" },
   ],
@@ -63,7 +63,9 @@ export default function NavBar() {
 
     async function loadRole(userId: string, requestId: number) {
       try {
-        const profile = await getDocFromServer(doc(db, "users", userId));
+        const profile = await getDocFromServer(
+          doc(db, "users", userId)
+        );
 
         // Ignore results for an old account or request.
         if (
@@ -176,12 +178,20 @@ export default function NavBar() {
       <Link
         to="/login/form"
         aria-label={
-          role ? `Open ${role} account controls` : "Open account controls"
+          role
+            ? `Open ${role} account controls`
+            : "Open account controls"
         }
         className="flex min-w-0 items-center gap-3 justify-self-start hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
       >
-        <MdAccountCircle className="h-8 w-8 shrink-0" aria-hidden="true" />
-        <span className="text-sm sm:text-base">{greeting}</span>
+        <MdAccountCircle
+          className="h-8 w-8 shrink-0"
+          aria-hidden="true"
+        />
+
+        <span className="text-sm sm:text-base">
+          {greeting}
+        </span>
       </Link>
 
       <img
@@ -239,7 +249,9 @@ export default function NavBar() {
             onClick={handleLogout}
             disabled={signingOut}
             aria-busy={signingOut}
-            aria-describedby={logoutError ? "navbar-logout-error" : undefined}
+            aria-describedby={
+              logoutError ? "navbar-logout-error" : undefined
+            }
             className="min-h-11 whitespace-nowrap rounded-md border border-[#39263F]/30 px-3 py-2 font-medium hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {signingOut ? "LOGGING OUT..." : "LOG OUT"}

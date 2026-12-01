@@ -10,6 +10,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
 import MyMentor from "./pages/MyMentor";
+import MyMentee from "./pages/MyMentee";
 import Profile from "./pages/Profile";
 import AdminProfilePage from "./pages/AdminProfilePage";
 import Signup from "./pages/Signup";
@@ -17,13 +18,14 @@ import Login from "./pages/Login";
 import LoginSelection from "./pages/LoginSelection";
 import MentorTaskPage from "./pages/MentorTaskPage";
 import ActionItemsPage from "./pages/ActionItemsPage";
+import MenteeActionItemsPage from "./pages/MenteeActionItemsPage";
 
 function DashboardLayout() {
   return (
-    <>
+    <div className="flex min-h-[100svh] flex-col">
       <NavBar />
       <Outlet />
-    </>
+    </div>
   );
 }
 
@@ -63,6 +65,7 @@ export default function App() {
         }
       >
         <Route path="/mentor-dashboard" element={<GoalsActionPage />} />
+        <Route path="/my-mentee" element={<MyMentee />} />
         <Route path="/tasks" element={<MentorTaskPage />} />
         <Route path="/action-items" element={<ActionItemsPage />} />
         <Route path="/actions" element={<ActionItemsPage />} />
@@ -77,6 +80,7 @@ export default function App() {
         }
       >
         <Route path="/mentee-dashboard" element={<MenteeGoals />} />
+        <Route path="/mentee/action-items" element={<MenteeActionItemsPage />} />
         <Route path="/my-mentor" element={<MyMentor />} />
       </Route>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { FirebaseError } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
@@ -16,14 +16,25 @@ import {
 import { auth, db } from "../firebaseConfig";
 import logo from "../assets/RestoreHopeLogo.png";
 
+type DashboardRole = "mentor" | "mentee" | "admin";
+
+const DASHBOARD_PATHS: Record<DashboardRole, string> = {
+  mentor: "/mentor-dashboard",
+  mentee: "/mentee-dashboard",
+  admin: "/admin-matching",
+};
+
 export default function Signup() {
+  const navigate = useNavigate();
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [readyAccount, setReadyAccount] = useState<{
+    uid: string;
+    role: DashboardRole;
+  } | null>(null);
 
-  const [sessionUser, setSessionUser] =
-    useState<User | null>(null);
-
+  const [sessionUser, setSessionUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [formVersion, setFormVersion] = useState(0);
 
@@ -52,7 +63,7 @@ export default function Signup() {
         !ownAccountCreation
       ) {
         setFormVersion((previous) => previous + 1);
-        setSuccess("");
+        setReadyAccount(null);
         setError("");
       }
 
@@ -95,21 +106,19 @@ export default function Signup() {
 
   function accountChanged() {
     setFormVersion((previous) => previous + 1);
-    setSuccess("");
+    setReadyAccount(null);
     setError(
       "Your signed-in account changed. Reload this page before continuing."
     );
   }
 
-  async function handleSignup(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function handleSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (
       !mounted.current ||
       saving ||
-      success ||
+      readyAccount ||
       checkingSession ||
       submitLock.current
     ) {
@@ -126,33 +135,19 @@ export default function Signup() {
     const firstName = String(
       formData.get("firstName") ?? ""
     ).trim();
-
     const lastName = String(
       formData.get("lastName") ?? ""
     ).trim();
-
-    const email = String(
-      formData.get("email") ?? ""
-    ).trim();
-
-    const password = String(
-      formData.get("password") ?? ""
-    );
-
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
     const role = String(formData.get("role") ?? "");
-
-    const phone = String(
-      formData.get("phone") ?? ""
-    ).trim();
-
+    const phone = String(formData.get("phone") ?? "").trim();
     const dateOfBirth = String(
       formData.get("dateOfBirth") ?? ""
     );
-
     const communication = String(
       formData.get("communication") ?? ""
     );
-
     const availability = formData
       .getAll("availability")
       .map(String);
@@ -209,6 +204,8 @@ export default function Signup() {
         return;
       }
 
+      // Reuse an existing session when completing a profile
+      // or retrying a failed profile save.
       if (!user) {
         const status = await validatePassword(auth, password);
 
@@ -222,7 +219,6 @@ export default function Signup() {
         if (!status.isValid) {
           const limits =
             status.passwordPolicy.customStrengthOptions;
-
           const missing: string[] = [];
 
           if (status.meetsMinPasswordLength === false) {
@@ -267,12 +263,11 @@ export default function Signup() {
         creatingAccount.current = true;
 
         try {
-          const result =
-            await createUserWithEmailAndPassword(
-              auth,
-              email,
-              password
-            );
+          const result = await createUserWithEmailAndPassword(
+            auth,
+            email,
+            password
+          );
 
           user = result.user;
         } finally {
@@ -307,7 +302,7 @@ export default function Signup() {
         createdAt: serverTimestamp(),
       };
 
-      const createdProfile = await runTransaction(
+      const savedRole = await runTransaction(
         db,
         async (transaction) => {
           if (auth.currentUser?.uid !== workingUid) {
@@ -321,12 +316,20 @@ export default function Signup() {
             throw new Error("Account changed.");
           }
 
+          // Existing profiles retain their saved role and details.
           if (existingProfile.exists()) {
-            return false;
+            const existingRole: unknown =
+              existingProfile.data().role;
+
+            return existingRole === "mentor" ||
+              existingRole === "mentee" ||
+              existingRole === "admin"
+              ? existingRole
+              : null;
           }
 
           transaction.set(profileRef, profileData);
-          return true;
+          return role;
         }
       );
 
@@ -337,11 +340,17 @@ export default function Signup() {
         return;
       }
 
-      setSuccess(
-        createdProfile
-          ? "Your account and profile were created successfully."
-          : "Your account already has a saved profile."
-      );
+      if (!savedRole) {
+        setError(
+          "Your account's access has not been configured correctly. Contact program staff."
+        );
+        return;
+      }
+
+      setReadyAccount({
+        uid: workingUid,
+        role: savedRole,
+      });
     } catch (cause) {
       if (!mounted.current) return;
 
@@ -397,6 +406,21 @@ export default function Signup() {
     }
   }
 
+  function handleOpenDashboard() {
+    if (!mounted.current || saving || !readyAccount) {
+      return;
+    }
+
+    if (auth.currentUser?.uid !== readyAccount.uid) {
+      accountChanged();
+      return;
+    }
+
+    void navigate(DASHBOARD_PATHS[readyAccount.role], {
+      replace: true,
+    });
+  }
+
   if (checkingSession) {
     return (
       <main className="min-h-[100svh] bg-[#f1def1] p-6 text-[#3c2941]">
@@ -420,23 +444,14 @@ export default function Signup() {
           </h1>
         </header>
 
-        {sessionUser && (
-          <div className="mb-4 rounded-lg bg-[#fffaff] p-3 text-sm">
-            <p
-              role={sessionUser.email ? "status" : "alert"}
-            >
-              {sessionUser.email
-                ? `Signed in as ${sessionUser.email}. Complete your profile below; no new password is needed.`
-                : "Your sign-in provider did not share an email address. Use another sign-in method or contact program staff."}
-            </p>
-
-            <Link
-              to="/login/form"
-              className="mt-2 inline-block underline"
-            >
-              Switch account
-            </Link>
-          </div>
+        {sessionUser && !sessionUser.email && (
+          <p role="alert" className="mb-4 text-sm text-red-700">
+            Your sign-in provider did not share an email address.{" "}
+            <Link to="/login/form" className="underline">
+              Use another sign-in method
+            </Link>{" "}
+            or contact program staff.
+          </p>
         )}
 
         <form
@@ -446,7 +461,7 @@ export default function Signup() {
           aria-busy={saving}
         >
           <fieldset
-            disabled={saving || Boolean(success)}
+            disabled={saving || Boolean(readyAccount)}
             className="min-w-0"
           >
             <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
@@ -495,9 +510,7 @@ export default function Signup() {
                       name="lastName"
                       type="text"
                       autoComplete="family-name"
-                      defaultValue={nameParts
-                        .slice(1)
-                        .join(" ")}
+                      defaultValue={nameParts.slice(1).join(" ")}
                       maxLength={100}
                       className={inputClass}
                       required
@@ -577,12 +590,8 @@ export default function Signup() {
                         Select a method
                       </option>
                       <option value="email">Email</option>
-                      <option value="phone">
-                        Phone call
-                      </option>
-                      <option value="text">
-                        Text message
-                      </option>
+                      <option value="phone">Phone call</option>
+                      <option value="text">Text message</option>
                     </select>
                   </div>
 
@@ -625,12 +634,8 @@ export default function Signup() {
                       <option value="" disabled>
                         Select a role
                       </option>
-                      <option value="mentor">
-                        Mentor
-                      </option>
-                      <option value="mentee">
-                        Mentee
-                      </option>
+                      <option value="mentor">Mentor</option>
+                      <option value="mentee">Mentee</option>
                     </select>
                   </div>
                 </div>
@@ -701,8 +706,7 @@ export default function Signup() {
                             <td key={time.name}>
                               <label className="flex min-h-11 cursor-pointer items-center justify-center md:min-h-8">
                                 <span className="sr-only">
-                                  {day}, {time.name},{" "}
-                                  {time.hours}
+                                  {day}, {time.name}, {time.hours}
                                 </span>
 
                                 <input
@@ -724,26 +728,8 @@ export default function Signup() {
           </fieldset>
 
           {error && (
-            <p
-              role="alert"
-              className="text-sm text-red-700"
-            >
+            <p role="alert" className="text-sm text-red-700">
               {error}
-            </p>
-          )}
-
-          {success && (
-            <p
-              role="status"
-              className="text-sm text-green-800"
-            >
-              {success}{" "}
-              <Link
-                to="/login/form"
-                className="font-semibold underline"
-              >
-                Continue to your account
-              </Link>
             </p>
           )}
 
@@ -759,17 +745,19 @@ export default function Signup() {
             </p>
 
             <button
-              type="submit"
+              type={readyAccount ? "button" : "submit"}
+              onClick={
+                readyAccount ? handleOpenDashboard : undefined
+              }
               disabled={
                 saving ||
-                success !== "" ||
                 Boolean(sessionUser && !sessionUser.email)
               }
               className="min-h-11 w-full rounded-lg bg-[#b8dedb] px-6 py-2 text-sm font-semibold hover:bg-[#a5cfcc] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-52 md:min-h-10 md:text-xs"
             >
               {saving
                 ? "SAVING..."
-                : success
+                : readyAccount
                   ? "ACCOUNT READY"
                   : "CREATE ACCOUNT"}
             </button>
