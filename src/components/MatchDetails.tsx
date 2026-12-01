@@ -213,8 +213,8 @@ const MatchDetails = () => {
             </span>
 
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-[#64416B] text-white flex items-center justify-center">
-                <User size={24} />
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#D5F0E3] text-lg font-bold">
+                {pair.mentee.name.charAt(0)}
               </div>
 
               <div>
@@ -255,19 +255,14 @@ const MatchDetails = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7">
-            <h2 className="text-lg font-extrabold text-slate-800 tracking-wide mb-4">
-              PAST MEETINGS
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+         
+          <section className="flex flex-col gap-4 lg:col-span-6">
+            <h2 className="text-base font-extrabold tracking-wide text-slate-800">
+              PAST MEETINGS ({pastMeetings.length})
             </h2>
 
             <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-              <div className="grid grid-cols-12 bg-[#EAD5EE]/50 px-6 py-3 text-[11px] font-bold text-slate-600 tracking-wider">
-                <div className="col-span-3">DATE</div>
-                <div className="col-span-3">DURATION</div>
-                <div className="col-span-6">DISCUSSION</div>
-              </div>
-
               <div className="divide-y divide-purple-100">
                 {meetingsLoading && (
                   <p
@@ -321,11 +316,12 @@ const MatchDetails = () => {
                 ))}
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="lg:col-span-5">
-            <h2 className="text-lg font-extrabold text-slate-800 tracking-wide mb-4">
-              GOALS
+          
+          <section className="flex flex-col gap-4 lg:col-span-6">
+            <h2 className="text-base font-extrabold tracking-wide text-slate-800">
+              GOALS ({matchGoals.length})
             </h2>
 
             <div className="bg-white rounded-2xl p-6 shadow-sm">
@@ -405,7 +401,7 @@ const MatchDetails = () => {
                 ))}
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

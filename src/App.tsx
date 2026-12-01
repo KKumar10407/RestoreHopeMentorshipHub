@@ -6,6 +6,10 @@ import AdminMatching from "./components/AdminMatching";
 import MatchDetails from "./components/MatchDetails";
 import AdminGoalsView from "./components/AdminGoalsView";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminDashboard from "./components/AdminDashboard"
+import AdminTasksDashboard from "./components/AdminTaskDashboard";
+import AdminMentees from "./components/AdminMentees";
+import AdminMentors from "./components/AdminMentors";
 
 import GoalsActionPage from "./pages/GoalsActionPage";
 import GoalsPage from "./pages/GoalsPage";
@@ -19,6 +23,7 @@ import LoginSelection from "./pages/LoginSelection";
 import MentorTaskPage from "./pages/MentorTaskPage";
 import ActionItemsPage from "./pages/ActionItemsPage";
 import MenteeActionItemsPage from "./pages/MenteeActionItemsPage";
+
 
 function DashboardLayout() {
   return (
@@ -92,6 +97,14 @@ export default function App() {
           </ProtectedRoute>
         }
       >
+        {/* Home / Admin Dashboard */}
+        <Route path="/" element={<AdminDashboard />} />
+        <Route path="/home" element={<AdminDashboard />} />
+        {/* Admin section pages */}
+        <Route path="/mentors" element={<AdminMentors />} />
+         <Route path="/mentees" element={<AdminMentees />} />
+        <Route path="/matching" element={<AdminMatching />} />
+        <Route path="/admin-tasks" element={<AdminTasksDashboard />} />
         <Route path="/admin-matching" element={<AdminMatching />} />
         <Route path="/admin/profiles/:userId" element={<AdminProfilePage />} />
         <Route path="/match-details/:id" element={<MatchDetails />} />

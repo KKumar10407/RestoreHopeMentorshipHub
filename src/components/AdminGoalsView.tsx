@@ -23,7 +23,6 @@ export default function AdminGoalsView() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Fetch all goals globally
     const goalsQuery = query(collection(db, "goals"), orderBy("createdAt", "desc"));
     const unsubscribeGoals = onSnapshot(goalsQuery, (snapshot) => {
       const loadedGoals = snapshot.docs.map((doc) => ({
@@ -34,8 +33,7 @@ export default function AdminGoalsView() {
       }));
       setGoals(loadedGoals);
     });
-
-    // Fetch all meetings globally
+  
     const meetingsQuery = query(collection(db, "meetings"), orderBy("createdAt", "desc"));
     const unsubscribeMeetings = onSnapshot(meetingsQuery, (snapshot) => {
       const loadedMeetings = snapshot.docs.map((doc) => ({
@@ -83,7 +81,7 @@ export default function AdminGoalsView() {
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* Global Goals Overview */}
+          
             <section className="flex flex-col gap-4 lg:col-span-6">
               <h2 className="text-base font-semibold uppercase text-[#3c2941]">
                 ALL PROGRAM GOALS ({goals.length})
@@ -136,7 +134,6 @@ export default function AdminGoalsView() {
               )}
             </section>
 
-            {/* Global Meetings Log */}
             <section className="flex flex-col gap-4 lg:col-span-6">
               <h2 className="text-base font-semibold uppercase text-[#3c2941]">
                 LOGGED MEETINGS ({meetings.length})

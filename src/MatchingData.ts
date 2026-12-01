@@ -43,6 +43,8 @@ export interface MatchingRow {
 const text = (value: unknown) => typeof value === "string" ? value : "";
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 const emptyAssignment = (value: unknown) => value == null || value === "";
+const splitInterests = (value: string) =>
+  value.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
 
 export function readMatchingProfile(
   id: string,
@@ -107,14 +109,27 @@ export function resolveProfile(
 }
 
 function sharedInterests(mentor: MatchingProfile, mentee: MatchingProfile) {
-  const tokens = (value: string) => value.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean);
-  const other = new Set(tokens(mentee.interest).map(normalize));
-  return [...new Set(tokens(mentor.interest).filter((item) => other.has(normalize(item))))]
+  const other = new Set(splitInterests(mentee.interest).map(normalize));
+  return [...new Set(splitInterests(mentor.interest).filter((item) => other.has(normalize(item))))]
     .join(", ") || "None listed";
 }
 
 export function formatAvailability(values: string[]) {
   return values.map((value) => value.replace(/^(\w+)-(\w+)$/, "$1 $2")).join(" · ") || "None listed";
+}
+
+export function getInterestOptions(profiles: MatchingProfile[]): string[] {
+  const seen = new Map<string, string>();
+  for (const profile of profiles) {
+    for (const item of splitInterests(profile.interest)) {
+      if (!seen.has(normalize(item))) seen.set(normalize(item), item);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+export function getAvailabilityOptions(profiles: MatchingProfile[]): string[] {
+  return [...new Set(profiles.flatMap((profile) => profile.availability))].sort();
 }
 
 export function buildMatchingRows(profiles: MatchingProfile[]): MatchingRow[] {
@@ -149,11 +164,36 @@ export function buildMatchingRows(profiles: MatchingProfile[]): MatchingRow[] {
     a.id.localeCompare(b.id));
 }
 
-export function filterMatchingRows(rows: MatchingRow[], search: string, matchedOnly: boolean) {
+export function filterMatchingRows(
+  rows: MatchingRow[],
+  search: string,
+  matchedOnly: boolean,
+  interestFilter: string = "all",
+  availabilityFilter: string = "all"
+) {
   const value = normalize(search);
-  return rows.filter((row) => (!matchedOnly || row.matched) &&
-    [row.mentor?.searchText, row.mentee?.searchText, row.interests, row.availability]
-      .some((field) => field?.toLocaleLowerCase().includes(value)));
+  return rows.filter((row) => {
+    const people = [row.mentor, row.mentee];
+
+    const matchesSearch = [row.mentor?.searchText, row.mentee?.searchText, row.interests, row.availability]
+      .some((field) => field?.toLocaleLowerCase().includes(value));
+
+    const matchesMatched = !matchedOnly || row.matched;
+
+    const matchesInterest =
+      interestFilter === "all" ||
+      people.some((person) =>
+        person && splitInterests(person.interest).some(
+          (item) => normalize(item) === normalize(interestFilter)
+        )
+      );
+
+    const matchesAvailability =
+      availabilityFilter === "all" ||
+      people.some((person) => person?.availability.includes(availabilityFilter));
+
+    return matchesSearch && matchesMatched && matchesInterest && matchesAvailability;
+  });
 }
 
 export function formatMatchingDate(value: unknown): string {
@@ -218,4 +258,39 @@ export async function createMatch(mentorId: string, menteeId: string) {
     transaction.update(mentorRef, { menteeId, matchedAt, matchedBy: adminId });
     transaction.update(menteeRef, { mentorId, matchedAt, matchedBy: adminId });
   });
+}
+
+export interface MatchCompatibility {
+  mentorId: string;
+  menteeId: string;
+  sharedInterestsText: string;
+  sharedAvailabilityText: string;
+  score: number;
+}
+
+export function evaluateCompatibility(mentor: MatchingProfile, mentee: MatchingProfile): MatchCompatibility {
+  const interests = sharedInterests(mentor, mentee);
+  const sharedSlots = mentor.availability.filter((slot) => mentee.availability.includes(slot));
+  const availability = formatAvailability(sharedSlots);
+
+  const tokenCount = interests === "None listed" ? 0 : interests.split(",").length;
+  const score = (tokenCount * 2) + (sharedSlots.length * 3);
+
+  return {
+    mentorId: mentor.id,
+    menteeId: mentee.id,
+    sharedInterestsText: interests,
+    sharedAvailabilityText: availability,
+    score,
+  };
+}
+
+export function getRankedMentorsForMentee(mentee: MatchingProfile, profiles: MatchingProfile[]): { mentor: MatchingProfile; compatibility: MatchCompatibility }[] {
+  const mentors = profiles.filter((p) => p.role === "mentor" && !hasAssignment(p));
+  return mentors
+    .map((mentor) => ({
+      mentor,
+      compatibility: evaluateCompatibility(mentor, mentee),
+    }))
+    .sort((a, b) => b.compatibility.score - a.compatibility.score);
 }

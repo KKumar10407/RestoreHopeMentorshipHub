@@ -32,10 +32,10 @@ const NAV_LINKS: Record<NavRole, NavItem[]> = {
     { label: "PROFILE", to: "/profile" },
   ],
   admin: [
-    { label: "HOME", to: "/admin-matching" },
-    { label: "MENTORS" },
-    { label: "MENTEES" },
-    { label: "MATCHING", to: "/admin-matching" },
+   { label: "HOME", to: "/home" },         
+    { label: "MENTORS", to: "/mentors" },  // Points to AdminMentors page
+    { label: "MENTEES", to: "/mentees" },  // Points to AdminMentees page
+    { label: "MATCHING", to: "/matching" },
   ],
 };
 

@@ -6,6 +6,9 @@ import {
   buildMatchingRows,
   createMatch,
   filterMatchingRows,
+  formatAvailability,
+  getAvailabilityOptions,
+  getInterestOptions,
   hasAssignment,
   profileOption,
   resolveProfile,
@@ -19,6 +22,8 @@ const AdminMatching = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterMatchedOnly, setFilterMatchedOnly] = useState(false);
+  const [interestFilter, setInterestFilter] = useState("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
 
   const emptyForm = {
     uid,
@@ -116,10 +121,15 @@ const AdminMatching = () => {
     );
   };
 
+  const interestOptions = getInterestOptions(profiles);
+  const availabilityOptions = getAvailabilityOptions(profiles);
+
   const filteredPairings = filterMatchingRows(
     buildMatchingRows(profiles),
     searchQuery,
-    filterMatchedOnly
+    filterMatchedOnly,
+    interestFilter,
+    availabilityFilter
   );
 
   return (
@@ -170,6 +180,34 @@ const AdminMatching = () => {
             <ListFilter size={16} />
             FILTER
           </button>
+
+          <select
+            value={interestFilter}
+            onChange={(e) => setInterestFilter(e.target.value)}
+            aria-label="Filter by interest"
+            className="bg-transparent border border-slate-500 px-3 py-2 text-xs font-semibold tracking-wider text-slate-800 focus:outline-none focus:border-purple-900"
+          >
+            <option value="all">ALL INTERESTS</option>
+            {interestOptions.map((interest) => (
+              <option key={interest} value={interest}>
+                {interest}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={availabilityFilter}
+            onChange={(e) => setAvailabilityFilter(e.target.value)}
+            aria-label="Filter by availability"
+            className="bg-transparent border border-slate-500 px-3 py-2 text-xs font-semibold tracking-wider text-slate-800 focus:outline-none focus:border-purple-900"
+          >
+            <option value="all">ALL AVAILABILITY</option>
+            {availabilityOptions.map((slot) => (
+              <option key={slot} value={slot}>
+                {formatAvailability([slot])}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end mb-10">
