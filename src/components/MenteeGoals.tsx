@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
-
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 import ActionCard from "./ActionCard";
 import GoalCompleteCard from "./GoalCompleteCard";
@@ -50,7 +54,9 @@ function ActionItemsDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
 
-    if (!dialog) return;
+    if (!dialog) {
+      return;
+    }
 
     dialog.showModal();
 
@@ -69,7 +75,9 @@ function ActionItemsDialog({
         where("menteeId", "==", uid)
       ),
       (snapshot) => {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
 
         const items = snapshot.docs.map((document) => {
           const data = document.data();
@@ -88,14 +96,12 @@ function ActionItemsDialog({
           };
         });
 
-        setResult({
-          uid,
-          items,
-          error: "",
-        });
+        setResult({ uid, items, error: "" });
       },
       (cause) => {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
 
         console.error("Loading mentee action items failed:", cause);
 
@@ -211,10 +217,7 @@ function ActionItemsDialog({
 }
 
 export default function MenteeGoals() {
-  const [activeModal, setActiveModal] = useState<Modal | null>(
-    null
-  );
-
+  const [activeModal, setActiveModal] = useState<Modal | null>(null);
   const [notice, setNotice] = useState("");
 
   const {
@@ -229,16 +232,12 @@ export default function MenteeGoals() {
   } = useMentorGoals();
 
   const currentAccount = Boolean(
-    uid &&
-      auth.currentUser?.uid === uid &&
-      role === "mentee"
+    uid && auth.currentUser?.uid === uid && role === "mentee"
   );
 
   function requireMentorId() {
     if (!mentorId) {
-      throw new Error(
-        "Your mentor match has not been assigned yet."
-      );
+      throw new Error("Your mentor match has not been assigned yet.");
     }
 
     return mentorId;
@@ -257,18 +256,10 @@ export default function MenteeGoals() {
     duration: string,
     notes: string
   ) {
-    await logMeeting(
-      requireMentorId(),
-      date,
-      duration,
-      notes
-    );
+    await logMeeting(requireMentorId(), date, duration, notes);
   }
 
-  async function handleUpdateGoal(
-    id: string,
-    completed: boolean
-  ) {
+  async function handleUpdateGoal(id: string, completed: boolean) {
     await setGoalCompleted(id, completed);
   }
 
@@ -276,23 +267,16 @@ export default function MenteeGoals() {
     setNotice("");
 
     if (loading) {
-      setNotice(
-        "Loading your account. Please try again shortly."
-      );
+      setNotice("Loading your account. Please try again shortly.");
       return;
     }
 
     if (!currentAccount) {
-      setNotice(
-        error || "Please sign in with your mentee account."
-      );
+      setNotice(error || "Please sign in with your mentee account.");
       return;
     }
 
-    if (
-      id !== "items" &&
-      (error || unpaired || !mentorId)
-    ) {
+    if (id !== "items" && (error || unpaired || !mentorId)) {
       setNotice(
         error || "Your mentor match has not been assigned yet."
       );
@@ -312,85 +296,74 @@ export default function MenteeGoals() {
     Boolean(mentorId);
 
   return (
-    <div className="bg-[#F2DDF2]">
-      <div className="flex flex-col px-6 pb-10 bg-[#F2DDF2] md:h-[calc(100vh-5rem)] md:overflow-y-auto md:px-48">
-        <h1 className="text-4xl text-[#39263F] font-bold my-10">
+    <main className="min-h-[calc(100svh-5rem)] bg-[#F2DDF2] px-4 py-6 text-left text-[#39263F] sm:px-6 sm:py-8">
+      <div className="mx-auto w-full max-w-6xl">
+        <h1 className="m-0! mb-6! text-2xl! font-semibold! tracking-normal! text-[#39263F] sm:text-3xl!">
           GOALS
         </h1>
 
         {error && (
-          <p
-            role="alert"
-            className="mb-4 text-sm text-red-700"
-          >
+          <p role="alert" className="mb-4 text-sm text-red-700">
             {error}
           </p>
         )}
 
         {unpaired && (
-          <p
-            role="status"
-            className="mb-4 text-sm text-[#39263F]"
-          >
+          <p role="status" className="mb-4 text-sm">
             Mentor match coming soon...
           </p>
         )}
 
         {notice && (
-          <p
-            role="status"
-            className="mb-4 text-sm text-[#39263F]"
-          >
+          <p role="status" className="mb-4 text-sm">
             {notice}
           </p>
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col gap-10 md:flex-row">
-          <div className="flex md:min-h-0 md:w-2/5">
-            <GoalCompleteCard percent={percent} />
+        <div className="grid items-stretch gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
+          <div className="min-w-0">
+            <GoalCompleteCard percent={percent} compact />
           </div>
 
-          <div className="flex flex-col font-semibold gap-5 md:min-h-0 md:w-3/5">
+          <div className="flex min-w-0 flex-col gap-4">
             {actions.map((action, index) => (
               <ActionCard
                 key={action.id}
                 taskNum={index + 1}
                 label={action.label}
                 onClick={() => openAction(action.id)}
+                compact
               />
             ))}
           </div>
         </div>
-
-        {canUseGoalForms && activeModal === "meeting" && (
-          <LogMeetingModal
-            onClose={closeModal}
-            onLogMeeting={handleLogMeeting}
-          />
-        )}
-
-        {canUseGoalForms && activeModal === "add" && (
-          <AddGoalModal
-            onClose={closeModal}
-            onAddGoal={handleAddGoal}
-          />
-        )}
-
-        {canUseGoalForms && activeModal === "update" && (
-          <UpdateGoalModal
-            onClose={closeModal}
-            goals={goals}
-            onUpdateGoal={handleUpdateGoal}
-          />
-        )}
-
-        {currentAccount && activeModal === "items" && (
-          <ActionItemsDialog
-            uid={uid}
-            onClose={closeModal}
-          />
-        )}
       </div>
-    </div>
+
+      {canUseGoalForms && activeModal === "meeting" && (
+        <LogMeetingModal
+          onClose={closeModal}
+          onLogMeeting={handleLogMeeting}
+        />
+      )}
+
+      {canUseGoalForms && activeModal === "add" && (
+        <AddGoalModal
+          onClose={closeModal}
+          onAddGoal={handleAddGoal}
+        />
+      )}
+
+      {canUseGoalForms && activeModal === "update" && (
+        <UpdateGoalModal
+          onClose={closeModal}
+          goals={goals}
+          onUpdateGoal={handleUpdateGoal}
+        />
+      )}
+
+      {currentAccount && activeModal === "items" && (
+        <ActionItemsDialog uid={uid} onClose={closeModal} />
+      )}
+    </main>
   );
 }
