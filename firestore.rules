@@ -33,26 +33,43 @@ service cloud.firestore {
       return hasRole('admin');
     }
 
-    // Pairing fields cannot be changed through self-service profile edits.
+    function isCurrentPair(mentorId, menteeId) {
+      let mentor = get(
+        /databases/$(database)/documents/users/$(mentorId)
+      ).data;
+      let mentee = get(
+        /databases/$(database)/documents/users/$(menteeId)
+      ).data;
+      return signedIn()
+        && mentorId is string
+        && menteeId is string
+        && mentorId.size() > 0
+        && mentorId.size() <= 128
+        && menteeId.size() > 0
+        && menteeId.size() <= 128
+        && mentor != null
+        && mentee != null
+        && mentor.get('role', '') == 'mentor'
+        && mentee.get('role', '') == 'mentee'
+        && mentor.get('menteeId', '') == menteeId
+        && mentee.get('mentorId', '') == mentorId;
+    }
+
     function canReadPartner(userId) {
       return (
         hasRole('mentor')
-        && currentProfile().get('menteeId', '') == userId
+        && isCurrentPair(request.auth.uid, userId)
       ) || (
         hasRole('mentee')
-        && currentProfile().get('mentorId', '') == userId
+        && isCurrentPair(userId, request.auth.uid)
       );
     }
 
     function isAssignedMentor(menteeId) {
       return hasRole('mentor')
-        && menteeId is string
-        && menteeId.size() > 0
-        && currentProfile().get('menteeId', '') == menteeId;
+        && isCurrentPair(request.auth.uid, menteeId);
     }
 
-    // Goals and meetings belong to the mentor identified on the record.
-    // That mentor and their assigned mentee can use the shared records.
     function canUseMentorData(mentorId) {
       return mentorId is string
         && mentorId.size() > 0
@@ -60,17 +77,9 @@ service cloud.firestore {
           (
             hasRole('mentor')
             && mentorId == request.auth.uid
-          )
-          ||
-          (
+          ) || (
             hasRole('mentee')
-            && currentProfile().get('mentorId', '') == mentorId
-            && exists(
-              /databases/$(database)/documents/users/$(mentorId)
-            )
-            && get(
-              /databases/$(database)/documents/users/$(mentorId)
-            ).data.get('role', '') == 'mentor'
+            && isCurrentPair(mentorId, request.auth.uid)
           )
         );
     }
@@ -191,6 +200,8 @@ service cloud.firestore {
         'duration',
         'notes',
         'mentorId',
+        'menteeId',
+        'loggedBy',
         'createdAt'
       ];
 
@@ -201,14 +212,27 @@ service cloud.firestore {
         && data.notes is string
         && data.notes.size() <= 500
         && requiredText(data, 'mentorId', 128)
+        && data.menteeId is string
+        && data.menteeId.size() <= 128
+        && data.loggedBy == request.auth.uid
         && data.createdAt is timestamp;
     }
 
-    // Only admins may create a new reciprocal pairing. Both profiles must
-    // be unpaired, and both sides must be written in the same atomic request.
-    function reciprocalNewPair(userId, partnerId, partnerRole, ownField, partnerField) {
-      let before = get(/databases/$(database)/documents/users/$(partnerId)).data;
-      let after = getAfter(/databases/$(database)/documents/users/$(partnerId)).data;
+    function reciprocalNewPair(
+      userId,
+      partnerId,
+      partnerRole,
+      ownField,
+      partnerField
+    ) {
+      let before = get(
+        /databases/$(database)/documents/users/$(partnerId)
+      ).data;
+
+      let after = getAfter(
+        /databases/$(database)/documents/users/$(partnerId)
+      ).data;
+
       return before.role == partnerRole
         && before.get(partnerField, null) in [null, '']
         && before.get(ownField, null) in [null, '']
@@ -218,9 +242,16 @@ service cloud.firestore {
         && after.matchedBy == request.auth.uid;
     }
 
-    function validNewPair(userId, ownRole, ownField, partnerRole, partnerField) {
+    function validNewPair(
+      userId,
+      ownRole,
+      ownField,
+      partnerRole,
+      partnerField
+    ) {
       let data = request.resource.data;
       let partnerId = data.get(ownField, '');
+
       return resource.data.role == ownRole
         && resource.data.get(ownField, null) in [null, '']
         && resource.data.get(partnerField, null) in [null, '']
@@ -231,13 +262,32 @@ service cloud.firestore {
         && data.matchedAt is timestamp
         && data.matchedAt == request.time
         && data.matchedBy == request.auth.uid
-        && reciprocalNewPair(userId, partnerId, partnerRole, ownField, partnerField);
+        && reciprocalNewPair(
+          userId,
+          partnerId,
+          partnerRole,
+          ownField,
+          partnerField
+        );
     }
 
     function validAdminPairing(userId) {
       return isAdmin() && (
-        validNewPair(userId, 'mentor', 'menteeId', 'mentee', 'mentorId')
-        || validNewPair(userId, 'mentee', 'mentorId', 'mentor', 'menteeId')
+        validNewPair(
+          userId,
+          'mentor',
+          'menteeId',
+          'mentee',
+          'mentorId'
+        )
+        ||
+        validNewPair(
+          userId,
+          'mentee',
+          'mentorId',
+          'mentor',
+          'menteeId'
+        )
       );
     }
 
@@ -246,7 +296,6 @@ service cloud.firestore {
         || isAdmin()
         || canReadPartner(userId);
 
-      // Admin search must query only mentor/mentee profiles.
       allow list: if isAdmin()
         && resource.data.role in ['mentor', 'mentee'];
 
@@ -254,10 +303,10 @@ service cloud.firestore {
         && validProfile(request.resource.data);
 
       allow update: if (
-          ownsProfile(userId) && validProfileUpdate(request.resource.data)
+          ownsProfile(userId)
+          && validProfileUpdate(request.resource.data)
         ) || validAdminPairing(userId);
 
-      // Roles, email, and createdAt remain immutable; pairing IDs are admin-only.
       allow delete: if false;
     }
 
@@ -273,8 +322,13 @@ service cloud.firestore {
           'date',
           'completed',
           'mentorId',
+          'createdBy',
+          'createdByRole',
           'createdAt'
         ])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdByRole in ['mentor', 'mentee']
+        && request.resource.data.createdByRole == currentProfile().role
         && request.resource.data.completed == false
         && request.resource.data.createdAt == request.time;
 
@@ -288,60 +342,156 @@ service cloud.firestore {
           ])
         && validGoal(request.resource.data);
 
-      allow delete: if canUseMentorData(resource.data.mentorId);
+      allow delete: if
+        canUseMentorData(resource.data.mentorId);
     }
 
     match /meetings/{meetingId} {
+      function validParticipants(data) {
+        let mentor = get(
+          /databases/$(database)/documents/users/$(data.mentorId)
+        ).data;
+
+        let menteeId = data.menteeId;
+
+        return mentor.role == 'mentor'
+          && (
+            (
+              menteeId == ''
+              && mentor.get('menteeId', null) in [null, '']
+            )
+            ||
+            (
+              menteeId.size() > 0
+              && mentor.get('menteeId', '') == menteeId
+              && exists(
+                /databases/$(database)/documents/users/$(menteeId)
+              )
+              && get(
+                /databases/$(database)/documents/users/$(menteeId)
+              ).data.role == 'mentee'
+              && get(
+                /databases/$(database)/documents/users/$(menteeId)
+              ).data.get('mentorId', '') == data.mentorId
+            )
+          );
+      }
+
       allow read: if isAdmin()
         || canUseMentorData(resource.data.mentorId);
 
       allow create: if
         canUseMentorData(request.resource.data.mentorId)
         && validMeeting(request.resource.data)
+        && validParticipants(request.resource.data)
         && request.resource.data.createdAt == request.time;
 
-      // This PR implements logging meetings, not editing/deleting logs.
       allow update, delete: if false;
     }
 
-    match /volunteerTasks/{taskId} {
-      allow read: if signedIn();
-
-      allow update: if hasRole('mentor')
-        && resource.data.get('claimedBy', null) == null
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            'claimedBy',
-            'claimedAt'
-          ])
-        && request.resource.data.claimedBy == request.auth.uid
-        && request.resource.data.claimedAt == request.time;
-
-      allow create, delete: if false;
-    }
-
     match /actionItems/{itemId} {
+      function validMentee(menteeId) {
+        return menteeId is string
+          && menteeId.size() > 0
+          && menteeId.size() <= 128
+          && exists(
+            /databases/$(database)/documents/users/$(menteeId)
+          )
+          && get(
+            /databases/$(database)/documents/users/$(menteeId)
+          ).data.role == 'mentee';
+      }
+
+      function validActionDetails(data) {
+        return data.keys().hasAll([
+            'menteeId',
+            'title',
+            'description',
+            'dueDate',
+            'status'
+          ])
+          && validMentee(data.menteeId)
+          && requiredText(data, 'title', 120)
+          && data.description is string
+          && data.description.size() <= 2000
+          && data.dueDate is string
+          && (
+            data.dueDate == ''
+            ||
+            data.dueDate.matches(
+              '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+            )
+          )
+          && data.status in ['open', 'completed'];
+      }
+
+      function savedStatus(data) {
+        return data.get('status', '') == 'completed'
+          || (
+            data.get('status', '') != 'open'
+            && data.get('completed', false) == true
+          )
+          ? 'completed'
+          : 'open';
+      }
+
       allow read: if isAdmin()
-        || isAssignedMentor(resource.data.menteeId)
+        || isAssignedMentor(
+          resource.data.get('menteeId', '')
+        )
         || (
           hasRole('mentee')
-          && resource.data.menteeId == request.auth.uid
+          && resource.data.get('menteeId', '') == request.auth.uid
         );
 
-      allow update: if
-        isAssignedMentor(resource.data.menteeId)
-        && resource.data.status == 'open'
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly([
-            'status',
-            'completedAt',
-            'completedBy'
-          ])
-        && request.resource.data.status == 'completed'
-        && request.resource.data.completedBy == request.auth.uid
-        && request.resource.data.completedAt == request.time;
+      allow create: if isAdmin()
+        && validActionDetails(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'menteeId',
+          'title',
+          'description',
+          'dueDate',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time;
 
-      allow create, delete: if false;
+      allow update: if (
+          isAdmin()
+          && validActionDetails(request.resource.data)
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'menteeId',
+              'title',
+              'description',
+              'dueDate',
+              'status',
+              'updatedAt'
+            ])
+          && request.resource.data.status == savedStatus(resource.data)
+          && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedAt == request.time
+        )
+        ||
+        (
+          isAssignedMentor(
+            resource.data.get('menteeId', '')
+          )
+          && resource.data.get('status', '') == 'open'
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly([
+              'status',
+              'completedAt',
+              'completedBy'
+            ])
+          && request.resource.data.status == 'completed'
+          && request.resource.data.completedBy == request.auth.uid
+          && request.resource.data.completedAt == request.time
+        );
+
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

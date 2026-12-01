@@ -21,7 +21,7 @@ type DashboardRole = "mentor" | "mentee" | "admin";
 const DASHBOARD_PATHS: Record<DashboardRole, string> = {
   mentor: "/mentor-dashboard",
   mentee: "/mentee-dashboard",
-  admin: "/admin-matching",
+  admin: "/home",
 };
 
 export default function Signup() {

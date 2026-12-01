@@ -1,29 +1,49 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Search, ListFilter } from "lucide-react";
 import { auth } from "../firebaseConfig";
 import {
-  buildMatchingRows,
   createMatch,
-  filterMatchingRows,
   formatAvailability,
-  getAvailabilityOptions,
-  getInterestOptions,
   hasAssignment,
   profileOption,
   resolveProfile,
 } from "../MatchingData";
 import type { MatchingRow } from "../MatchingData";
+import {
+  buildSharedRows,
+  filterSharedRows,
+  getSharedInterestOptions,
+  getSharedAvailabilityOptions,
+} from "../MatchingFilters";
 import { useMatchingProfiles } from "../hooks/useMatchingProfiles";
 
 const AdminMatching = () => {
   const navigate = useNavigate();
-  const { uid, profiles, loading, error: loadError } = useMatchingProfiles();
+
+  const {
+    uid,
+    profiles,
+    loading,
+    error: loadError,
+  } = useMatchingProfiles();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterMatchedOnly, setFilterMatchedOnly] = useState(false);
   const [interestFilter, setInterestFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
+  const [sharedInterestsOnly, setSharedInterestsOnly] = useState(false);
+  const [sharedAvailabilityOnly, setSharedAvailabilityOnly] =
+    useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+
+  const [filterPosition, setFilterPosition] = useState({
+    left: 0,
+    top: 0,
+    maxHeight: 320,
+  });
+
+  const filterRef = useRef<HTMLDivElement>(null);
 
   const emptyForm = {
     uid,
@@ -69,12 +89,53 @@ const AdminMatching = () => {
     };
   }, [uid]);
 
+  useEffect(() => {
+    if (!filterOpen) return;
+
+    const outsideClick = (event: PointerEvent) => {
+      if (
+        !filterRef.current?.contains(event.target as Node)
+      ) {
+        setFilterOpen(false);
+      }
+    };
+
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setFilterOpen(false);
+
+        filterRef.current
+          ?.querySelector<HTMLButtonElement>("button")
+          ?.focus();
+      }
+    };
+
+    const close = () => setFilterOpen(false);
+
+    filterRef.current
+      ?.querySelector<HTMLInputElement>(
+        'input[type="checkbox"]'
+      )
+      ?.focus();
+
+    document.addEventListener("pointerdown", outsideClick);
+    document.addEventListener("keydown", escape);
+    window.addEventListener("resize", close);
+
+    return () => {
+      document.removeEventListener("pointerdown", outsideClick);
+      document.removeEventListener("keydown", escape);
+      window.removeEventListener("resize", close);
+    };
+  }, [filterOpen]);
+
   const handleManualMatch = async () => {
     if (savingLock.current || loading || loadError) return;
 
     const requestId = session.current;
     const isCurrent = () =>
-      requestId === session.current && auth.currentUser?.uid === uid;
+      requestId === session.current &&
+      auth.currentUser?.uid === uid;
 
     savingLock.current = true;
     setSaving(true);
@@ -82,8 +143,17 @@ const AdminMatching = () => {
     setMessage("");
 
     try {
-      const mentor = resolveProfile(mentorInput, "mentor", profiles);
-      const mentee = resolveProfile(menteeInput, "mentee", profiles);
+      const mentor = resolveProfile(
+        mentorInput,
+        "mentor",
+        profiles
+      );
+
+      const mentee = resolveProfile(
+        menteeInput,
+        "mentee",
+        profiles
+      );
 
       await createMatch(mentor.id, mentee.id);
 
@@ -91,7 +161,10 @@ const AdminMatching = () => {
 
       setMentorInput("");
       setMenteeInput("");
-      setMessage(`${mentor.name} and ${mentee.name} are now matched.`);
+
+      setMessage(
+        `${mentor.name} and ${mentee.name} are now matched.`
+      );
     } catch (cause) {
       if (!isCurrent()) return;
 
@@ -110,26 +183,104 @@ const AdminMatching = () => {
   };
 
   const selectProfile = (pair: MatchingRow) => {
-    if (pair.needsReview || saving) return;
+    if (saving || loading || loadError) return;
 
-    if (pair.mentor) setMentorInput(profileOption(pair.mentor));
-    if (pair.mentee) setMenteeInput(profileOption(pair.mentee));
+    if (pair.mentor) {
+      setMentorInput(profileOption(pair.mentor));
+    }
+
+    if (pair.mentee) {
+      setMenteeInput(profileOption(pair.mentee));
+    }
 
     setError("");
+
     setMessage(
-      "Choose the other account above, then select MATCH! to save the pairing."
+      pair.mentor && pair.mentee
+        ? "Both accounts selected. Select MATCH! to save this pairing."
+        : "Choose the other account above, then select MATCH! to save the pairing."
     );
   };
 
-  const interestOptions = getInterestOptions(profiles);
-  const availabilityOptions = getAvailabilityOptions(profiles);
+  const comparisonRows = useMemo(
+    () => buildSharedRows(profiles, true),
+    [profiles]
+  );
 
-  const filteredPairings = filterMatchingRows(
-    buildMatchingRows(profiles),
-    searchQuery,
-    filterMatchedOnly,
-    interestFilter,
-    availabilityFilter
+  const defaultRows = useMemo(
+    () => buildSharedRows(profiles),
+    [profiles]
+  );
+
+  const interestOptions = useMemo(
+    () => getSharedInterestOptions(comparisonRows),
+    [comparisonRows]
+  );
+
+  const availabilityOptions = useMemo(
+    () => getSharedAvailabilityOptions(comparisonRows),
+    [comparisonRows]
+  );
+
+  const compareProfiles =
+    sharedInterestsOnly ||
+    sharedAvailabilityOnly ||
+    interestFilter !== "all" ||
+    availabilityFilter !== "all";
+
+  const interestActive =
+    sharedInterestsOnly || interestFilter !== "all";
+
+  const availabilityActive =
+    sharedAvailabilityOnly || availabilityFilter !== "all";
+
+  const activeFilterCount =
+    Number(interestActive) +
+    Number(availabilityActive) +
+    Number(filterMatchedOnly);
+
+  const filtersActive = activeFilterCount > 0;
+
+  const filterSummary = [
+    interestActive
+      ? interestFilter === "all"
+        ? "Shared interests"
+        : `Shared interest: ${interestFilter}`
+      : "",
+    availabilityActive
+      ? availabilityFilter === "all"
+        ? "Shared availability"
+        : `Shared availability: ${formatAvailability([
+            availabilityFilter,
+          ])}`
+      : "",
+    filterMatchedOnly ? "Matched only" : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+
+  const rows = compareProfiles ? comparisonRows : defaultRows;
+
+  const filteredPairings = useMemo(
+    () =>
+      filterSharedRows(
+        rows,
+        searchQuery,
+        filterMatchedOnly,
+        interestFilter,
+        availabilityFilter,
+        sharedInterestsOnly,
+        sharedAvailabilityOnly
+      ),
+    [
+      rows,
+      searchQuery,
+      filterMatchedOnly,
+      interestFilter,
+      availabilityFilter,
+      sharedInterestsOnly,
+      sharedAvailabilityOnly,
+    ]
   );
 
   return (
@@ -169,45 +320,199 @@ const AdminMatching = () => {
             />
           </div>
 
-          <button
-            onClick={() => setFilterMatchedOnly(!filterMatchedOnly)}
-            className={`flex items-center gap-2 border border-slate-500 px-4 py-2 text-xs font-semibold tracking-wider transition-colors ${
-              filterMatchedOnly
-                ? "bg-purple-900 text-white border-purple-900"
-                : "text-slate-800 hover:bg-white/40"
-            }`}
-          >
-            <ListFilter size={16} />
-            FILTER
-          </button>
+          <div ref={filterRef} className="relative">
+            <button
+              type="button"
+              aria-expanded={filterOpen}
+              aria-controls="matching-filter-options"
+              aria-label={
+                filtersActive
+                  ? `Filter: ${activeFilterCount} active. ${filterSummary}`
+                  : "Filter matches"
+              }
+              title={filterSummary || "Filter matches"}
+              onClick={(event) => {
+                if (filterOpen) {
+                  setFilterOpen(false);
+                  return;
+                }
 
-          <select
-            value={interestFilter}
-            onChange={(e) => setInterestFilter(e.target.value)}
-            aria-label="Filter by interest"
-            className="bg-transparent border border-slate-500 px-3 py-2 text-xs font-semibold tracking-wider text-slate-800 focus:outline-none focus:border-purple-900"
-          >
-            <option value="all">ALL INTERESTS</option>
-            {interestOptions.map((interest) => (
-              <option key={interest} value={interest}>
-                {interest}
-              </option>
-            ))}
-          </select>
+                const bounds =
+                  event.currentTarget.getBoundingClientRect();
 
-          <select
-            value={availabilityFilter}
-            onChange={(e) => setAvailabilityFilter(e.target.value)}
-            aria-label="Filter by availability"
-            className="bg-transparent border border-slate-500 px-3 py-2 text-xs font-semibold tracking-wider text-slate-800 focus:outline-none focus:border-purple-900"
-          >
-            <option value="all">ALL AVAILABILITY</option>
-            {availabilityOptions.map((slot) => (
-              <option key={slot} value={slot}>
-                {formatAvailability([slot])}
-              </option>
-            ))}
-          </select>
+                const top = Math.min(
+                  bounds.bottom + 8,
+                  Math.max(16, window.innerHeight - 320)
+                );
+
+                setFilterPosition({
+                  left: Math.max(
+                    16,
+                    Math.min(
+                      bounds.left,
+                      window.innerWidth - 272
+                    )
+                  ),
+                  top,
+                  maxHeight: Math.max(
+                    0,
+                    window.innerHeight - top - 16
+                  ),
+                });
+
+                setFilterOpen(true);
+              }}
+              className={`flex items-center gap-2 border border-slate-500 px-4 py-2 text-xs font-semibold tracking-wider transition-colors ${
+                filtersActive
+                  ? "bg-purple-900 text-white border-purple-900"
+                  : "text-slate-800 hover:bg-white/40"
+              }`}
+            >
+              <ListFilter size={16} />
+              FILTER
+
+              {filtersActive && (
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] leading-none"
+                >
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            {filterOpen && (
+              <div
+                id="matching-filter-options"
+                role="group"
+                aria-label="Matching filters"
+                style={filterPosition}
+                className="fixed z-30 w-64 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-lg border border-slate-300 bg-white p-4 text-xs font-semibold text-slate-800 shadow-lg"
+              >
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
+                  <span>Filters</span>
+
+                  <button
+                    type="button"
+                    disabled={!filtersActive}
+                    onClick={() => {
+                      setSharedInterestsOnly(false);
+                      setSharedAvailabilityOnly(false);
+                      setInterestFilter("all");
+                      setAvailabilityFilter("all");
+                      setFilterMatchedOnly(false);
+                      setFilterOpen(false);
+
+                      filterRef.current
+                        ?.querySelector<HTMLButtonElement>("button")
+                        ?.focus();
+                    }}
+                    className="text-xs font-semibold text-purple-900 underline disabled:cursor-default disabled:opacity-40"
+                  >
+                    Clear all
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="flex cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={interestActive}
+                      onChange={(event) => {
+                        setSharedInterestsOnly(
+                          event.target.checked
+                        );
+
+                        if (!event.target.checked) {
+                          setInterestFilter("all");
+                        }
+                      }}
+                      className="h-4 w-4 accent-purple-900"
+                    />
+                    Shared interests
+                  </label>
+
+                  {interestActive && (
+                    <select
+                      value={interestFilter}
+                      onChange={(event) =>
+                        setInterestFilter(event.target.value)
+                      }
+                      aria-label="Filter by shared interest"
+                      className="w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    >
+                      <option value="all">
+                        Any shared interest
+                      </option>
+
+                      {interestOptions.map((interest) => (
+                        <option key={interest} value={interest}>
+                          {interest}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label className="flex cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={availabilityActive}
+                      onChange={(event) => {
+                        setSharedAvailabilityOnly(
+                          event.target.checked
+                        );
+
+                        if (!event.target.checked) {
+                          setAvailabilityFilter("all");
+                        }
+                      }}
+                      className="h-4 w-4 accent-purple-900"
+                    />
+                    Shared availability
+                  </label>
+
+                  {availabilityActive && (
+                    <select
+                      value={availabilityFilter}
+                      onChange={(event) =>
+                        setAvailabilityFilter(
+                          event.target.value
+                        )
+                      }
+                      aria-label="Filter by shared availability"
+                      className="w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+                    >
+                      <option value="all">
+                        Any shared time
+                      </option>
+
+                      {availabilityOptions.map((slot) => (
+                        <option key={slot} value={slot}>
+                          {formatAvailability([slot])}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={filterMatchedOnly}
+                    onChange={(event) =>
+                      setFilterMatchedOnly(
+                        event.target.checked
+                      )
+                    }
+                    className="h-4 w-4 accent-purple-900"
+                  />
+                  Matched only
+                </label>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end mb-10">
@@ -270,10 +575,14 @@ const AdminMatching = () => {
           {profiles
             .filter(
               (profile) =>
-                profile.role === "mentor" && !hasAssignment(profile)
+                profile.role === "mentor" &&
+                !hasAssignment(profile)
             )
             .map((profile) => (
-              <option key={profile.id} value={profileOption(profile)} />
+              <option
+                key={profile.id}
+                value={profileOption(profile)}
+              />
             ))}
         </datalist>
 
@@ -281,10 +590,14 @@ const AdminMatching = () => {
           {profiles
             .filter(
               (profile) =>
-                profile.role === "mentee" && !hasAssignment(profile)
+                profile.role === "mentee" &&
+                !hasAssignment(profile)
             )
             .map((profile) => (
-              <option key={profile.id} value={profileOption(profile)} />
+              <option
+                key={profile.id}
+                value={profileOption(profile)}
+              />
             ))}
         </datalist>
 
@@ -330,11 +643,18 @@ const AdminMatching = () => {
                     <td className="py-3.5 px-5">
                       {pair.mentor?.name || "—"}
                     </td>
+
                     <td className="py-3.5 px-5">
                       {pair.mentee?.name || "—"}
                     </td>
-                    <td className="py-3.5 px-5">{pair.interests}</td>
-                    <td className="py-3.5 px-5">{pair.availability}</td>
+
+                    <td className="py-3.5 px-5">
+                      {pair.interests}
+                    </td>
+
+                    <td className="py-3.5 px-5">
+                      {pair.availability}
+                    </td>
 
                     <td className="py-3.5 px-5 text-center">
                       <span
@@ -344,11 +664,7 @@ const AdminMatching = () => {
                             : "bg-[#EAD5EE] text-slate-700"
                         }`}
                       >
-                        {pair.needsReview
-                          ? "REVIEW"
-                          : pair.matched
-                            ? "YES"
-                            : "NO"}
+                        {pair.matched ? "YES" : "NO"}
                       </span>
                     </td>
 
@@ -368,7 +684,6 @@ const AdminMatching = () => {
                         <button
                           type="button"
                           disabled={
-                            pair.needsReview ||
                             saving ||
                             loading ||
                             Boolean(loadError)
@@ -376,8 +691,8 @@ const AdminMatching = () => {
                           onClick={() => selectProfile(pair)}
                           className="border border-slate-300 hover:border-slate-500 bg-white text-slate-700 text-[11px] font-bold tracking-wider px-4 py-1.5 rounded transition-colors"
                         >
-                          {pair.needsReview
-                            ? "CHECK PAIRING"
+                          {pair.mentor && pair.mentee
+                            ? "SELECT PAIRING"
                             : pair.mentor
                               ? "SELECT MENTOR"
                               : "SELECT MENTEE"}

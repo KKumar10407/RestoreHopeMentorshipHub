@@ -39,7 +39,7 @@ type AuthAction =
 const DASHBOARD_PATHS = {
   mentor: "/mentor-dashboard",
   mentee: "/mentee-dashboard",
-  admin: "/admin-matching",
+  admin: "/home",
 };
 
 function createProvider(name: SocialProvider) {
