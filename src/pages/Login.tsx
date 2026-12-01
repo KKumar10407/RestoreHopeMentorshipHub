@@ -3,8 +3,12 @@ import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { FirebaseError } from "firebase/app";
 import {
+  GoogleAuthProvider,
+  OAuthProvider,
+  linkWithPopup,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
 } from "firebase/auth";
 import type { User } from "firebase/auth";
@@ -14,7 +18,23 @@ import { FaApple } from "react-icons/fa6";
 import { auth, db } from "../firebaseConfig";
 import logo from "../assets/RestoreHopeLogo.png";
 
-type AuthAction = "login" | "logout" | "dashboard";
+const PROVIDERS = [
+  { id: "google", name: "Google", providerId: "google.com" },
+  { id: "apple", name: "Apple", providerId: "apple.com" },
+  {
+    id: "microsoft",
+    name: "Microsoft",
+    providerId: "microsoft.com",
+  },
+] as const;
+
+type SocialProvider = (typeof PROVIDERS)[number]["id"];
+
+type AuthAction =
+  | "login"
+  | "logout"
+  | "dashboard"
+  | SocialProvider;
 
 const DASHBOARD_PATHS = {
   mentor: "/mentor-dashboard",
@@ -22,36 +42,132 @@ const DASHBOARD_PATHS = {
   admin: "/admin-matching",
 };
 
+function createProvider(name: SocialProvider) {
+  if (name === "google") {
+    const provider = new GoogleAuthProvider();
+
+    provider.setCustomParameters({
+      prompt: "select_account",
+    });
+
+    return provider;
+  }
+
+  const provider = new OAuthProvider(
+    name === "apple" ? "apple.com" : "microsoft.com"
+  );
+
+  if (name === "apple") {
+    provider.addScope("email");
+    provider.addScope("name");
+  }
+
+  return provider;
+}
+
+function signInError(
+  cause: unknown,
+  providerSignIn = false
+): string {
+  const code =
+    cause instanceof FirebaseError ? cause.code : "";
+
+  switch (code) {
+    case "auth/invalid-credential":
+      return providerSignIn
+        ? "The provider could not verify this sign-in. Please try again or contact program staff."
+        : "The email or password is incorrect.";
+
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+      return "The email or password is incorrect.";
+
+    case "auth/invalid-email":
+      return "Enter a valid email address.";
+
+    case "auth/user-disabled":
+      return "This account is disabled. Contact program staff.";
+
+    case "auth/too-many-requests":
+      return "Too many attempts. Please wait and try again.";
+
+    case "auth/network-request-failed":
+      return "Check your internet connection and try again.";
+
+    case "auth/popup-blocked":
+      return "Allow pop-ups for this site, then try again.";
+
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Sign-in was canceled. You can try again.";
+
+    case "auth/operation-not-allowed":
+      return "This sign-in provider has not been enabled. Contact program staff.";
+
+    case "auth/unauthorized-domain":
+      return "This website address has not been authorized for sign-in. Contact program staff.";
+
+    case "auth/account-exists-with-different-credential":
+      return "This email already has an account. Sign in using your original method, then open account controls from the navigation to connect another sign-in method.";
+
+    case "auth/credential-already-in-use":
+      return "That provider is connected to another account. Sign in to that account or choose a different provider.";
+
+    case "auth/provider-already-linked":
+      return "That provider is already connected to this account.";
+
+    case "auth/requires-recent-login":
+      return "Sign out and sign back in before connecting this provider.";
+
+    default:
+      return "Unable to complete sign-in. Please try again.";
+  }
+}
+
 export default function Login() {
   const navigate = useNavigate();
 
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
+
   const [pendingAction, setPendingAction] =
     useState<AuthAction | null>(null);
+
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [linkConsent, setLinkConsent] = useState(false);
 
   const mounted = useRef(false);
   const requestInProgress = useRef(false);
+  const sessionUid = useRef("");
 
   const saving = pendingAction !== null;
 
   const inputClass =
-    "h-12 w-full bg-[#fffaff] px-3 text-base text-[#3c2941] focus:outline-none focus:ring-2 focus:ring-[#73457d]";
+    "h-11 w-full min-w-0 bg-[#fffaff] px-3 text-base text-[#3c2941] focus:outline-none focus:ring-2 focus:ring-[#73457d]";
 
-  // Track login, logout, and restored sessions.
   useEffect(() => {
     let active = true;
     mounted.current = true;
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (!active) {
-        return;
-      }
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (currentUser) => {
+        if (!active) return;
 
-      setUser(currentUser);
-      setCheckingSession(false);
-    });
+        const uid = currentUser?.uid ?? "";
+
+        if (sessionUid.current !== uid) {
+          sessionUid.current = uid;
+          setLinkConsent(false);
+          setMessage("");
+          setError("");
+        }
+
+        setUser(currentUser);
+        setCheckingSession(false);
+      }
+    );
 
     return () => {
       active = false;
@@ -60,7 +176,6 @@ export default function Login() {
     };
   }, []);
 
-  // Prevent overlapping requests.
   function beginAction(action: AuthAction): boolean {
     if (!mounted.current || requestInProgress.current) {
       return false;
@@ -69,6 +184,7 @@ export default function Login() {
     requestInProgress.current = true;
     setPendingAction(action);
     setError("");
+    setMessage("");
 
     return true;
   }
@@ -81,14 +197,12 @@ export default function Login() {
     }
   }
 
-  // Choose the destination using the account's saved role.
   async function openSavedDashboard(userId: string) {
     try {
       const profile = await getDocFromServer(
         doc(db, "users", userId)
       );
 
-      // Ignore results for an old account or an unmounted page.
       if (
         !mounted.current ||
         auth.currentUser?.uid !== userId
@@ -97,17 +211,16 @@ export default function Login() {
       }
 
       if (!profile.exists()) {
-        // ProtectedRoute will show the registration notice.
-        void navigate("/profile", { replace: true });
+        void navigate("/signup", { replace: true });
         return;
       }
 
-      const savedRole: unknown = profile.data().role;
+      const role: unknown = profile.data().role;
 
       if (
-        savedRole !== "mentor" &&
-        savedRole !== "mentee" &&
-        savedRole !== "admin"
+        role !== "mentor" &&
+        role !== "mentee" &&
+        role !== "admin"
       ) {
         setError(
           "Your account's access has not been configured correctly. Contact program staff."
@@ -115,7 +228,7 @@ export default function Login() {
         return;
       }
 
-      void navigate(DASHBOARD_PATHS[savedRole], {
+      void navigate(DASHBOARD_PATHS[role], {
         replace: true,
       });
     } catch (cause) {
@@ -134,19 +247,19 @@ export default function Login() {
     }
   }
 
-  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+  async function handleLogin(
+    event: FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
 
-    if (!beginAction("login")) {
-      return;
-    }
+    if (!beginAction("login")) return;
 
     try {
-      const credential = await signInWithEmailAndPassword(
+      const result = await signInWithEmailAndPassword(
         auth,
         email,
         password
@@ -154,47 +267,101 @@ export default function Login() {
 
       if (
         mounted.current &&
-        auth.currentUser?.uid === credential.user.uid
+        auth.currentUser?.uid === result.user.uid
       ) {
-        await openSavedDashboard(credential.user.uid);
+        await openSavedDashboard(result.user.uid);
       }
     } catch (cause) {
-      console.error("Login failed:", cause);
-
-      if (!mounted.current) {
-        return;
-      }
-
-      if (cause instanceof FirebaseError) {
-        if (
-          cause.code === "auth/invalid-credential" ||
-          cause.code === "auth/user-not-found" ||
-          cause.code === "auth/wrong-password"
-        ) {
-          setError("The email or password is incorrect.");
-        } else if (cause.code === "auth/invalid-email") {
-          setError("Enter a valid email address.");
-        } else if (cause.code === "auth/too-many-requests") {
-          setError("Too many attempts. Please wait and try again.");
-        } else if (cause.code === "auth/network-request-failed") {
-          setError("Check your internet connection and try again.");
-        } else if (cause.code === "auth/user-disabled") {
-          setError("This account is disabled. Contact program staff.");
-        } else {
-          setError("Unable to log in. Please try again.");
-        }
-      } else {
-        setError("Unable to log in. Please try again.");
+      if (mounted.current) {
+        setError(signInError(cause));
       }
     } finally {
       finishAction();
     }
   }
 
-  async function handleOpenDashboard() {
-    if (!beginAction("dashboard")) {
+  async function handleProvider(
+    name: SocialProvider,
+    linking: boolean
+  ) {
+    const currentUser = auth.currentUser;
+
+    if (
+      linking &&
+      (!currentUser ||
+        currentUser.uid !== user?.uid ||
+        !linkConsent)
+    ) {
+      setError(
+        "Sign in to your account and agree to connect the sign-in identities first."
+      );
       return;
     }
+
+    if (!linking && currentUser) {
+      setError(
+        "Sign out before signing in to a different account."
+      );
+      return;
+    }
+
+    if (!beginAction(name)) return;
+
+    try {
+      const provider = createProvider(name);
+
+      const result =
+        linking && currentUser
+          ? await linkWithPopup(currentUser, provider)
+          : await signInWithPopup(auth, provider);
+
+      if (
+        !mounted.current ||
+        auth.currentUser?.uid !== result.user.uid
+      ) {
+        return;
+      }
+
+      if (linking) {
+        if (result.user.uid !== currentUser?.uid) return;
+
+        setUser(result.user);
+        setLinkConsent(false);
+
+        const providerName = PROVIDERS.find(
+          (item) => item.id === name
+        )?.name;
+
+        setMessage(
+          `${providerName} is now connected to this account.`
+        );
+      } else {
+        await openSavedDashboard(result.user.uid);
+      }
+    } catch (cause) {
+      if (
+        !mounted.current ||
+        (linking &&
+          auth.currentUser?.uid !== currentUser?.uid)
+      ) {
+        return;
+      }
+
+      console.error(
+        "Provider sign-in failed:",
+        cause instanceof FirebaseError
+          ? cause.code
+          : "Unexpected error"
+      );
+
+      setError(signInError(cause, true));
+    } finally {
+      finishAction();
+    }
+  }
+
+  async function handleOpenDashboard() {
+    if (!beginAction("dashboard")) return;
 
     try {
       const currentUser = auth.currentUser;
@@ -211,15 +378,11 @@ export default function Login() {
   }
 
   async function handleLogout() {
-    if (!beginAction("logout")) {
-      return;
-    }
+    if (!beginAction("logout")) return;
 
     try {
       await signOut(auth);
-    } catch (cause) {
-      console.error("Logout failed:", cause);
-
+    } catch {
       if (mounted.current) {
         setError("Unable to log out. Please try again.");
       }
@@ -228,39 +391,116 @@ export default function Login() {
     }
   }
 
+  function renderProviderButtons(linking: boolean) {
+    return (
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+        {PROVIDERS.filter(
+          (provider): boolean => provider.id !== "apple"
+        ).map((provider) => {
+          const connected =
+            linking &&
+            Boolean(
+              user?.providerData.some(
+                (item) =>
+                  item.providerId === provider.providerId
+              )
+            );
+
+          const label = connected
+            ? `${provider.name} is connected`
+            : `${linking ? "Connect" : "Log in with"} ${
+                provider.name
+              }`;
+
+          return (
+            <button
+              key={provider.id}
+              type="button"
+              aria-label={label}
+              title={label}
+              disabled={
+                saving ||
+                connected ||
+                (linking && !linkConsent)
+              }
+              onClick={() =>
+                void handleProvider(provider.id, linking)
+              }
+              className="flex min-h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#73457d] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {provider.id === "google" ? (
+                <FcGoogle
+                  className="h-14 w-14"
+                  aria-hidden="true"
+                />
+              ) : provider.id === "apple" ? (
+                <FaApple
+                  className="h-14 w-14 text-black"
+                  aria-hidden="true"
+                />
+              ) : (
+                <span
+                  className="grid h-12 w-12 grid-cols-2 grid-rows-2 gap-0.5"
+                  aria-hidden="true"
+                >
+                  <span className="bg-[#f25022]" />
+                  <span className="bg-[#7fba00]" />
+                  <span className="bg-[#00a4ef]" />
+                  <span className="bg-[#ffb900]" />
+                </span>
+              )}
+
+              {linking && (
+                <span className="text-[10px]">
+                  {connected
+                    ? "CONNECTED"
+                    : provider.name}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
-    <main className="relative min-h-screen bg-[#f1def1] px-5 py-6 text-left text-[#3c2941] [color-scheme:light] sm:p-8">
+    <main className="flex min-h-[100svh] w-full flex-col bg-[#f1def1] px-4 py-6 text-left text-[#3c2941] [color-scheme:light] sm:px-6 sm:py-8">
       <h1 className="sr-only m-0!">Log in</h1>
 
-      {/* Restore Hope logo */}
-      <div className="mb-6 sm:absolute sm:left-8 sm:top-8 sm:mb-0">
-        <img
-          src={logo}
-          alt="Restore Hope"
-          className="h-16 w-16 rounded-xl object-contain shadow-md"
-        />
-      </div>
+      <div className="mx-auto my-auto w-full min-w-0 max-w-md">
+        <div className="mb-5 flex justify-center sm:mb-6">
+          <img
+            src={logo}
+            alt="Restore Hope"
+            className="aspect-square w-[clamp(5rem,12svh,6rem)] shrink-0 rounded-2xl object-contain shadow-md"
+          />
+        </div>
 
-      <div className="mx-auto w-full max-w-sm sm:w-[52%] sm:max-w-[26rem]">
         {checkingSession ? (
           <p role="status" className="text-center">
             Checking sign-in...
           </p>
         ) : user ? (
-          <section className="rounded-xl bg-[#fffaff] p-6 text-center">
-            <p className="font-semibold">You are signed in as:</p>
+          <section className="w-full min-w-0 rounded-2xl bg-[#fffaff] p-5 text-center sm:p-6">
+            <p className="font-semibold">
+              You are signed in as:
+            </p>
 
-            <p className="mt-2! break-words">{user.email}</p>
+            <p className="mt-2! break-all text-sm leading-relaxed sm:text-base">
+              {user.email ||
+                user.displayName ||
+                "Your account"}
+            </p>
 
-            <div className="mt-6 flex flex-col items-center gap-3">
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={handleOpenDashboard}
                 disabled={saving}
-                className="rounded-lg bg-[#b8dedb] px-8 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-11 w-full min-w-0 rounded-lg bg-[#b8dedb] px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
               >
-                {pendingAction === "login" ||
-                pendingAction === "dashboard"
+                {pendingAction === "dashboard"
                   ? "OPENING DASHBOARD..."
                   : "OPEN DASHBOARD"}
               </button>
@@ -269,17 +509,41 @@ export default function Login() {
                 type="button"
                 onClick={handleLogout}
                 disabled={saving}
-                className="rounded-lg bg-[#b8dedb] px-8 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-11 w-full min-w-0 rounded-lg bg-[#b8dedb] px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
               >
                 {pendingAction === "logout"
                   ? "LOGGING OUT..."
                   : "LOG OUT"}
               </button>
             </div>
+
+            <div className="mt-7 border-t border-[#e4cce7] pt-5 text-left">
+              <h2 className="m-0! text-sm! font-semibold! text-[#3c2941]!">
+                CONNECT A SIGN-IN METHOD
+              </h2>
+
+              <label className="mt-3 flex items-start gap-2 text-xs leading-5 sm:text-sm">
+                <input
+                  type="checkbox"
+                  checked={linkConsent}
+                  onChange={(event) =>
+                    setLinkConsent(event.target.checked)
+                  }
+                  disabled={saving}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#73457d]"
+                />
+
+                <span>
+                  I agree to link the selected provider's name
+                  and email to this account.
+                </span>
+              </label>
+
+              {renderProviderButtons(true)}
+            </div>
           </section>
         ) : (
           <>
-            {/* Shared login form */}
             <form
               className="space-y-4"
               onSubmit={handleLogin}
@@ -288,7 +552,7 @@ export default function Login() {
               <div>
                 <label
                   htmlFor="loginEmail"
-                  className="mb-1 block text-lg uppercase"
+                  className="mb-1.5 block text-base uppercase"
                 >
                   Email address
                 </label>
@@ -307,7 +571,7 @@ export default function Login() {
               <div>
                 <label
                   htmlFor="loginPassword"
-                  className="mb-1 block text-lg uppercase"
+                  className="mb-1.5 block text-base uppercase"
                 >
                   Password
                 </label>
@@ -334,57 +598,15 @@ export default function Login() {
               </button>
             </form>
 
-            {/* Optional providers remain disabled */}
-            <div className="mt-7 text-center">
-              <p className="text-lg uppercase">
+            <div className="mt-5 text-center">
+              <p className="text-base uppercase">
                 Or log in with...
               </p>
 
-              <div className="mx-auto mt-4 flex max-w-xs items-center justify-between gap-4">
-                <button
-                  type="button"
-                  aria-label="Log in with Google"
-                  className="flex h-16 w-16 items-center justify-center"
-                  disabled
-                >
-                  <FcGoogle
-                    className="h-14 w-14"
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="Log in with Apple"
-                  className="flex h-16 w-16 items-center justify-center"
-                  disabled
-                >
-                  <FaApple
-                    className="h-14 w-14 text-black"
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  aria-label="Log in with Microsoft"
-                  className="flex h-16 w-16 items-center justify-center"
-                  disabled
-                >
-                  <span
-                    className="grid h-12 w-12 grid-cols-2 grid-rows-2 gap-0.5"
-                    aria-hidden="true"
-                  >
-                    <span className="bg-[#f25022]" />
-                    <span className="bg-[#7fba00]" />
-                    <span className="bg-[#00a4ef]" />
-                    <span className="bg-[#ffb900]" />
-                  </span>
-                </button>
-              </div>
+              {renderProviderButtons(false)}
             </div>
 
-            <p className="mt-8! text-center text-xs">
+            <p className="mt-6! text-center text-xs">
               Not part of the program yet?{" "}
               <Link
                 to="/signup"
@@ -396,10 +618,30 @@ export default function Login() {
           </>
         )}
 
+        {PROVIDERS.some(
+          (provider) => provider.id === pendingAction
+        ) && (
+          <p
+            role="status"
+            className="mt-4! text-center text-sm"
+          >
+            Completing provider sign-in...
+          </p>
+        )}
+
+        {message && (
+          <p
+            role="status"
+            className="mt-4! text-center text-sm"
+          >
+            {message}
+          </p>
+        )}
+
         {error && (
           <p
             role="alert"
-            className="mt-5! text-center text-sm text-red-700"
+            className="mt-4! text-center text-sm text-red-700"
           >
             {error}
           </p>
