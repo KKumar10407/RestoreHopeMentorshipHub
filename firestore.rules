@@ -1,0 +1,351 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsProfile(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function hasProfile() {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        );
+    }
+
+    function currentProfile() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data;
+    }
+
+    function hasRole(role) {
+      return hasProfile()
+        && currentProfile().get('role', '') == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    // Pairing fields cannot be changed through self-service profile edits.
+    function canReadPartner(userId) {
+      return (
+        hasRole('mentor')
+        && currentProfile().get('menteeId', '') == userId
+      ) || (
+        hasRole('mentee')
+        && currentProfile().get('mentorId', '') == userId
+      );
+    }
+
+    function isAssignedMentor(menteeId) {
+      return hasRole('mentor')
+        && menteeId is string
+        && menteeId.size() > 0
+        && currentProfile().get('menteeId', '') == menteeId;
+    }
+
+    // Goals and meetings belong to the mentor identified on the record.
+    // That mentor and their assigned mentee can use the shared records.
+    function canUseMentorData(mentorId) {
+      return mentorId is string
+        && mentorId.size() > 0
+        && (
+          (
+            hasRole('mentor')
+            && mentorId == request.auth.uid
+          )
+          ||
+          (
+            hasRole('mentee')
+            && currentProfile().get('mentorId', '') == mentorId
+            && exists(
+              /databases/$(database)/documents/users/$(mentorId)
+            )
+            && get(
+              /databases/$(database)/documents/users/$(mentorId)
+            ).data.get('role', '') == 'mentor'
+          )
+        );
+    }
+
+    function validText(data, field, limit) {
+      let value = data.get(field, '');
+      return value is string && value.size() <= limit;
+    }
+
+    function requiredText(data, field, limit) {
+      let value = data.get(field, '');
+      return value is string
+        && value.size() > 0
+        && value.size() <= limit;
+    }
+
+    function validAvailability(selections) {
+      return selections is list
+        && selections.size() <= 21
+        && selections.hasOnly([
+          'Sunday-Morning',
+          'Sunday-Afternoon',
+          'Sunday-Evening',
+          'Monday-Morning',
+          'Monday-Afternoon',
+          'Monday-Evening',
+          'Tuesday-Morning',
+          'Tuesday-Afternoon',
+          'Tuesday-Evening',
+          'Wednesday-Morning',
+          'Wednesday-Afternoon',
+          'Wednesday-Evening',
+          'Thursday-Morning',
+          'Thursday-Afternoon',
+          'Thursday-Evening',
+          'Friday-Morning',
+          'Friday-Afternoon',
+          'Friday-Evening',
+          'Saturday-Morning',
+          'Saturday-Afternoon',
+          'Saturday-Evening'
+        ]);
+    }
+
+    function validProfile(data) {
+      let fields = [
+        'firstName',
+        'lastName',
+        'email',
+        'role',
+        'phone',
+        'dateOfBirth',
+        'communication',
+        'availability',
+        'createdAt'
+      ];
+
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields)
+        && requiredText(data, 'firstName', 100)
+        && requiredText(data, 'lastName', 100)
+        && data.email is string
+        && data.email == request.auth.token.email
+        && data.role in ['mentor', 'mentee']
+        && data.phone is string
+        && data.phone.size() <= 30
+        && data.dateOfBirth is string
+        && data.dateOfBirth.size() <= 10
+        && data.communication in ['', 'email', 'phone', 'text']
+        && validAvailability(data.availability)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function validProfileUpdate(data) {
+      return data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'location',
+          'favoriteColor',
+          'personality',
+          'interest',
+          'goals',
+          'hobbies',
+          'availability',
+          'updatedAt'
+        ])
+        && validText(data, 'name', 201)
+        && validText(data, 'location', 2000)
+        && validText(data, 'favoriteColor', 2000)
+        && validText(data, 'personality', 2000)
+        && validText(data, 'interest', 2000)
+        && validText(data, 'goals', 2000)
+        && validText(data, 'hobbies', 2000)
+        && validAvailability(data.availability)
+        && data.keys().hasAll(['updatedAt'])
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function validGoal(data) {
+      return data.keys().hasAll([
+          'title',
+          'date',
+          'completed',
+          'mentorId',
+          'createdAt'
+        ])
+        && requiredText(data, 'title', 120)
+        && requiredText(data, 'date', 30)
+        && data.completed is bool
+        && requiredText(data, 'mentorId', 128)
+        && data.createdAt is timestamp;
+    }
+
+    function validMeeting(data) {
+      let fields = [
+        'date',
+        'duration',
+        'notes',
+        'mentorId',
+        'createdAt'
+      ];
+
+      return data.keys().hasAll(fields)
+        && data.keys().hasOnly(fields)
+        && requiredText(data, 'date', 30)
+        && requiredText(data, 'duration', 30)
+        && data.notes is string
+        && data.notes.size() <= 500
+        && requiredText(data, 'mentorId', 128)
+        && data.createdAt is timestamp;
+    }
+
+    // Only admins may create a new reciprocal pairing. Both profiles must
+    // be unpaired, and both sides must be written in the same atomic request.
+    function reciprocalNewPair(userId, partnerId, partnerRole, ownField, partnerField) {
+      let before = get(/databases/$(database)/documents/users/$(partnerId)).data;
+      let after = getAfter(/databases/$(database)/documents/users/$(partnerId)).data;
+      return before.role == partnerRole
+        && before.get(partnerField, null) in [null, '']
+        && before.get(ownField, null) in [null, '']
+        && after.get(partnerField, '') == userId
+        && after.role == partnerRole
+        && after.matchedAt == request.time
+        && after.matchedBy == request.auth.uid;
+    }
+
+    function validNewPair(userId, ownRole, ownField, partnerRole, partnerField) {
+      let data = request.resource.data;
+      let partnerId = data.get(ownField, '');
+      return resource.data.role == ownRole
+        && resource.data.get(ownField, null) in [null, '']
+        && resource.data.get(partnerField, null) in [null, '']
+        && data.diff(resource.data).affectedKeys()
+          .hasOnly([ownField, 'matchedAt', 'matchedBy'])
+        && requiredText(data, ownField, 128)
+        && partnerId != userId
+        && data.matchedAt is timestamp
+        && data.matchedAt == request.time
+        && data.matchedBy == request.auth.uid
+        && reciprocalNewPair(userId, partnerId, partnerRole, ownField, partnerField);
+    }
+
+    function validAdminPairing(userId) {
+      return isAdmin() && (
+        validNewPair(userId, 'mentor', 'menteeId', 'mentee', 'mentorId')
+        || validNewPair(userId, 'mentee', 'mentorId', 'mentor', 'menteeId')
+      );
+    }
+
+    match /users/{userId} {
+      allow get: if ownsProfile(userId)
+        || isAdmin()
+        || canReadPartner(userId);
+
+      // Admin search must query only mentor/mentee profiles.
+      allow list: if isAdmin()
+        && resource.data.role in ['mentor', 'mentee'];
+
+      allow create: if ownsProfile(userId)
+        && validProfile(request.resource.data);
+
+      allow update: if (
+          ownsProfile(userId) && validProfileUpdate(request.resource.data)
+        ) || validAdminPairing(userId);
+
+      // Roles, email, and createdAt remain immutable; pairing IDs are admin-only.
+      allow delete: if false;
+    }
+
+    match /goals/{goalId} {
+      allow read: if isAdmin()
+        || canUseMentorData(resource.data.mentorId);
+
+      allow create: if
+        canUseMentorData(request.resource.data.mentorId)
+        && validGoal(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'title',
+          'date',
+          'completed',
+          'mentorId',
+          'createdAt'
+        ])
+        && request.resource.data.completed == false
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if
+        canUseMentorData(resource.data.mentorId)
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'title',
+            'date',
+            'completed'
+          ])
+        && validGoal(request.resource.data);
+
+      allow delete: if canUseMentorData(resource.data.mentorId);
+    }
+
+    match /meetings/{meetingId} {
+      allow read: if isAdmin()
+        || canUseMentorData(resource.data.mentorId);
+
+      allow create: if
+        canUseMentorData(request.resource.data.mentorId)
+        && validMeeting(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+
+      // This PR implements logging meetings, not editing/deleting logs.
+      allow update, delete: if false;
+    }
+
+    match /volunteerTasks/{taskId} {
+      allow read: if signedIn();
+
+      allow update: if hasRole('mentor')
+        && resource.data.get('claimedBy', null) == null
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'claimedBy',
+            'claimedAt'
+          ])
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.claimedAt == request.time;
+
+      allow create, delete: if false;
+    }
+
+    match /actionItems/{itemId} {
+      allow read: if isAdmin()
+        || isAssignedMentor(resource.data.menteeId)
+        || (
+          hasRole('mentee')
+          && resource.data.menteeId == request.auth.uid
+        );
+
+      allow update: if
+        isAssignedMentor(resource.data.menteeId)
+        && resource.data.status == 'open'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly([
+            'status',
+            'completedAt',
+            'completedBy'
+          ])
+        && request.resource.data.status == 'completed'
+        && request.resource.data.completedBy == request.auth.uid
+        && request.resource.data.completedAt == request.time;
+
+      allow create, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

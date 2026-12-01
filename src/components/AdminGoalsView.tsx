@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "../firebaseConfig";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 interface Goal {
   id: string;
