@@ -6,6 +6,7 @@ import MenteeGoals from "./components/MenteeGoals";
 import AdminMatching from "./components/AdminMatching";
 import MatchDetails from "./components/MatchDetails";
 import AdminGoalsView from "./components/AdminGoalsView";
+import AdminTasksDashboard from "./components/AdminTaskDashboard";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/admin-matching" element={<AdminMatching />} />
         <Route path="/match-details/:id" element={<MatchDetails />} />
         <Route path="/admin-goals" element={<AdminGoalsView />} />
+        <Route path="/admin-tasks" element={<AdminTasksDashboard />} />
     </Routes>
     </BrowserRouter>
   );
