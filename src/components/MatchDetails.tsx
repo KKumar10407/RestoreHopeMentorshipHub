@@ -255,9 +255,8 @@ const MatchDetails = () => {
           </div>
         </div>
 
-        {/* Past Meetings & Goals Section */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Past Meetings */}
+         
           <section className="flex flex-col gap-4 lg:col-span-6">
             <h2 className="text-base font-extrabold tracking-wide text-slate-800">
               PAST MEETINGS ({pastMeetings.length})
@@ -319,7 +318,7 @@ const MatchDetails = () => {
             </div>
           </section>
 
-          {/* Goals Overview */}
+          
           <section className="flex flex-col gap-4 lg:col-span-6">
             <h2 className="text-base font-extrabold tracking-wide text-slate-800">
               GOALS ({matchGoals.length})

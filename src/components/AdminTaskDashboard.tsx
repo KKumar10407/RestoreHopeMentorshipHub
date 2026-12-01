@@ -30,29 +30,52 @@ export default function AdminTasksDashboard() {
   const [editingTask, setEditingTask] = useState<Task | null | undefined>(null);
 
   useEffect(() => {
-    const tasksQuery = query(
-      collection(db, "tasks"),
-      orderBy("createdAt", "desc")
-    );
+    let loadedVolunteers: Task[] = [];
+    let loadedMentees: Task[] = [];
 
-    const unsubscribe = onSnapshot(
-      tasksQuery,
+    const updateCombinedTasks = () => {
+      setTasks([...loadedVolunteers, ...loadedMentees]);
+      setLoading(false);
+    };
+
+    const unsubVolunteer = onSnapshot(
+      query(collection(db, "volunteerTasks"), orderBy("createdAt", "desc")),
       (snapshot) => {
-        const loaded = snapshot.docs.map((item) => ({
+        loadedVolunteers = snapshot.docs.map((item) => ({
           id: item.id,
-          ...(item.data() as Omit<Task, "id">),
+          type: "volunteer" as const,
+          ...(item.data() as Omit<Task, "id" | "type">),
         }));
-        setTasks(loaded);
-        setLoading(false);
+        updateCombinedTasks();
       },
       (err) => {
-        console.error("Error loading tasks:", err);
-        setError("Unable to load tasks from Firebase.");
+        console.error("Error loading volunteer tasks:", err);
+        setError("Unable to load volunteer tasks from Firebase.");
         setLoading(false);
       }
     );
 
-    return unsubscribe;
+    const unsubMentee = onSnapshot(
+      query(collection(db, "actionItems"), orderBy("createdAt", "desc")),
+      (snapshot) => {
+        loadedMentees = snapshot.docs.map((item) => ({
+          id: item.id,
+          type: "mentee" as const,
+          ...(item.data() as Omit<Task, "id" | "type">),
+        }));
+        updateCombinedTasks();
+      },
+      (err) => {
+        console.error("Error loading mentee action items:", err);
+        setError("Unable to load mentee tasks from Firebase.");
+        setLoading(false);
+      }
+    );
+
+    return () => {
+      unsubVolunteer();
+      unsubMentee();
+    };
   }, []);
 
   useEffect(() => {
@@ -78,23 +101,35 @@ export default function AdminTasksDashboard() {
 
   async function handleSaveTask(taskData: Omit<Task, "id">, taskId?: string) {
     setError("");
-    if (taskId) {
-      await updateDoc(doc(db, "tasks", taskId), {
-        ...taskData,
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await addDoc(collection(db, "tasks"), {
-        ...taskData,
-        createdAt: serverTimestamp(),
-      });
+    
+    const targetCollection =
+      taskData.type === "volunteer" ? "volunteerTasks" : "actionItems";
+
+    try {
+      if (taskId) {
+        await updateDoc(doc(db, targetCollection, taskId), {
+          ...taskData,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await addDoc(collection(db, targetCollection), {
+          ...taskData,
+          createdAt: serverTimestamp(),
+        });
+      }
+    } catch (err) {
+      console.error("Failed to save task:", err);
+      setError("Unable to save task. Please try again.");
     }
   }
 
-  async function handleDeleteTask(taskId: string) {
+  
+  async function handleDeleteTask(taskId: string, type: "volunteer" | "mentee") {
     setError("");
+    const targetCollection =
+      type === "volunteer" ? "volunteerTasks" : "actionItems";
     try {
-      await deleteDoc(doc(db, "tasks", taskId));
+      await deleteDoc(doc(db, targetCollection, taskId));
     } catch (err) {
       console.error("Failed to delete task:", err);
       setError("Unable to remove task.");
@@ -138,7 +173,7 @@ export default function AdminTasksDashboard() {
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-            {/* VOLUNTEER TASKS COLUMN */}
+    
             <section className="space-y-4">
               <h2 className="text-base font-semibold uppercase text-[#3c2941]">
                 VOLUNTEER TASKS ({volunteerTasks.length})
@@ -180,7 +215,7 @@ export default function AdminTasksDashboard() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteTask(task.id)}
+                          onClick={() => handleDeleteTask(task.id, "volunteer")}
                           aria-label={`Delete ${task.title}`}
                           className="rounded-lg p-1.5 text-[#3c2941]/70 hover:bg-red-50 hover:text-red-700"
                         >
@@ -205,7 +240,7 @@ export default function AdminTasksDashboard() {
               )}
             </section>
 
-            {/* MENTEE TASKS COLUMN */}
+      
             <section className="space-y-4">
               <h2 className="text-base font-semibold uppercase text-[#3c2941]">
                 MENTEE TASKS ({menteeTasks.length})
@@ -247,7 +282,7 @@ export default function AdminTasksDashboard() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteTask(task.id)}
+                          onClick={() => handleDeleteTask(task.id, "mentee")}
                           aria-label={`Delete ${task.title}`}
                           className="rounded-lg p-1.5 text-[#3c2941]/70 hover:bg-red-50 hover:text-red-700"
                         >
