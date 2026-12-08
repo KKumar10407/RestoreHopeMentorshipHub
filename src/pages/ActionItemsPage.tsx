@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { onAuthStateChanged } from "firebase/auth";
+import CompletedStatus from "../components/CompletedStatus";
 import {
   Timestamp,
   collection,
@@ -174,7 +175,7 @@ const ActionItemsPage = () => {
                 </div>
 
                 <p className="text-sm md:w-1/6">
-                  {item.status === "completed" ? "COMPLETED" : "NOT COMPLETED"}
+                  <CompletedStatus completed={item.status === "completed"} />
                 </p>
 
                 <p className="text-sm md:flex-1">{item.description}</p>
