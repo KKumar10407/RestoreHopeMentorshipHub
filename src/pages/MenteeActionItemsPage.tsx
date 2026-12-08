@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
+import CompletedStatus from "../components/CompletedStatus";
 
 interface ActionItem {
   id: string;
@@ -261,11 +262,7 @@ export default function MenteeActionItemsPage() {
                   </p>
                 </div>
 
-                <p className="m-0! text-xs uppercase sm:text-sm">
-                  {item.completed
-                    ? "COMPLETED"
-                    : "NOT COMPLETED"}
-                </p>
+                <CompletedStatus completed={item.completed} />
 
                 <p className="m-0! min-w-0 whitespace-pre-wrap break-words text-sm">
                   {item.description}
