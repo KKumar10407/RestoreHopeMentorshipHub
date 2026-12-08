@@ -2,6 +2,8 @@ import { Navigate } from "react-router";
 import { Timestamp } from "firebase/firestore";
 import GoalCompleteGraph from "../components/GoalCompleteGraph";
 import { useMentorGoals } from "../GoalsHandler";
+import CompletedStatus from "../components/CompletedStatus";
+
 
 interface Goal {
   id: string;
@@ -76,11 +78,11 @@ export default function GoalsPage() {
   return (
     <main
       aria-busy={loading}
-      className="min-h-[calc(100dvh-5rem)] bg-[#F2DDF2] px-5 py-8 text-left text-[#39263F] [color-scheme:light] sm:px-10 lg:px-16 lg:py-10"
+      className="min-h-[calc(100dvh-6rem)] bg-[#F2DDF2] px-5 py-4 text-left text-[#39263F] [color-scheme:light] sm:px-10 lg:px-16"
     >
       <div className="mx-auto max-w-6xl">
-        <header className="mb-10">
-          <h1 className="m-0! text-2xl! font-semibold! tracking-normal!">
+        <header>
+          <h1 className="m-0! text-2xl! font-semibold! tracking-normal! sm:text-3xl!">
             GOALS
           </h1>
         </header>
@@ -102,18 +104,20 @@ export default function GoalsPage() {
         )}
 
         {!loading && !error && !waitingForMentee && (
-          <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-2">
+          <div className="mx-auto max-w-3xl lg:-mt-10"> {/*The negative pulls ring + list up on wide screens*/}
             <div className="flex justify-center">
               <GoalCompleteGraph
                 percent={percent}
                 trailColor="#FFFFFF"
-                className="h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72"
+                pathColor="#B8DEDA"
+                percentClassName="text-3xl font-semibold"
+                className="h-40 w-40 text-xs"
               />
             </div>
 
             <section
               aria-labelledby="all-goals-heading"
-              className="min-w-0"
+              className="mt-3 min-w-0"
             >
               <h2
                 id="all-goals-heading"
@@ -122,7 +126,7 @@ export default function GoalsPage() {
                 ALL GOALS
               </h2>
 
-              <p className="mb-4! mt-1! text-xs">
+              <p className="mb-4! mt-1! text-sm">
                 {completedCount} OF {goals.length} COMPLETED
               </p>
 
@@ -131,39 +135,35 @@ export default function GoalsPage() {
                   {unpaired ? "Mentor match coming soon..." : "No goals yet."}
                 </p>
               ) : (
-                <div className="max-h-[55vh] overflow-y-auto pl-2 [direction:rtl] [scrollbar-color:#c9a8cd_transparent] [scrollbar-width:thick]">
-                <ul className="m-0 flex list-none flex-col gap-3 p-0 [direction:ltr]">
-                  {goals.map((goal) => (
-                    <li
-                      key={goal.id}
-                      className="flex flex-col gap-3 bg-[#FFF9FF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <h3 className="m-0! break-words text-base! font-medium!">
-                          {goal.title}
-                        </h3>
+                <div className="max-h-[48vh] overflow-y-auto pl-2 [direction:rtl] [scrollbar-color:#c9a8cd_transparent] [scrollbar-width:thick]">
+                  <ul className="m-0 flex list-none flex-col gap-3 p-0 [direction:ltr]">
+                    {goals.map((goal) => (
+                      <li
+                        key={goal.id}
+                        className="flex flex-col gap-3 bg-[#FFF9FF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <h3 className="m-0! break-words text-lg! font-semibold! uppercase">
+                            {goal.title}
+                          </h3>
 
-                        <p className="mb-0! mt-1! text-[10px]">
-                          {goal.createdAt
-                            ? `CREATED ${goal.createdAt}`
-                            : "CREATED DATE UNAVAILABLE"}
+                          <p className="mb-0! mt-1! text-xs">
+                            {goal.createdAt
+                              ? `CREATED ${goal.createdAt}`
+                              : "CREATED DATE UNAVAILABLE"}
 
-                          {" | "}
+                            {" | "}
 
-                          {goal.dueDate
-                            ? `DUE ${goal.dueDate}`
-                            : "NO DUE DATE"}
-                        </p>
-                      </div>
+                            {goal.dueDate
+                              ? `DUE ${goal.dueDate}`
+                              : "NO DUE DATE"}
+                          </p>
+                        </div>
 
-                      <span className="shrink-0 whitespace-nowrap text-xs">
-                        {goal.completed
-                          ? "COMPLETED"
-                          : "NOT COMPLETED"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                        <CompletedStatus completed={goal.completed} />
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </section>
