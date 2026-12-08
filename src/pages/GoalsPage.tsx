@@ -81,11 +81,7 @@ export default function GoalsPage() {
       className="min-h-[calc(100dvh-6rem)] bg-[#F2DDF2] px-5 py-4 text-left text-[#39263F] [color-scheme:light] sm:px-10 lg:px-16"
     >
       <div className="mx-auto max-w-6xl">
-        <header>
-          <h1 className="m-0! text-2xl! font-semibold! tracking-normal! sm:text-3xl!">
-            GOALS
-          </h1>
-        </header>
+       
 
         {loading && (
           <p role="status" className="text-sm">
@@ -104,7 +100,7 @@ export default function GoalsPage() {
         )}
 
         {!loading && !error && !waitingForMentee && (
-          <div className="mx-auto max-w-3xl lg:-mt-10"> {/*The negative pulls ring + list up on wide screens*/}
+          <div className="mx-auto max-w-3xl">
             <div className="flex justify-center">
               <GoalCompleteGraph
                 percent={percent}
