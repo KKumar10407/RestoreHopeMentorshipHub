@@ -8,11 +8,7 @@ import {
   validatePassword,
 } from "firebase/auth";
 import type { User } from "firebase/auth";
-import {
-  doc,
-  runTransaction,
-  serverTimestamp,
-} from "firebase/firestore";
+import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebaseConfig";
 import logo from "../assets/RestoreHopeLogo.png";
 
@@ -132,25 +128,15 @@ export default function Signup() {
 
     const formData = new FormData(event.currentTarget);
 
-    const firstName = String(
-      formData.get("firstName") ?? ""
-    ).trim();
-    const lastName = String(
-      formData.get("lastName") ?? ""
-    ).trim();
+    const firstName = String(formData.get("firstName") ?? "").trim();
+    const lastName = String(formData.get("lastName") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const role = String(formData.get("role") ?? "");
     const phone = String(formData.get("phone") ?? "").trim();
-    const dateOfBirth = String(
-      formData.get("dateOfBirth") ?? ""
-    );
-    const communication = String(
-      formData.get("communication") ?? ""
-    );
-    const availability = formData
-      .getAll("availability")
-      .map(String);
+    const dateOfBirth = String(formData.get("dateOfBirth") ?? "");
+    const communication = String(formData.get("communication") ?? "");
+    const availability = formData.getAll("availability").map(String);
 
     if (
       !firstName ||
@@ -194,10 +180,7 @@ export default function Signup() {
         return;
       }
 
-      if (
-        user &&
-        user.email?.toLowerCase() !== email.toLowerCase()
-      ) {
+      if (user && user.email?.toLowerCase() !== email.toLowerCase()) {
         setError(
           "Another account is signed in. Sign out before registering."
         );
@@ -217,8 +200,7 @@ export default function Signup() {
         }
 
         if (!status.isValid) {
-          const limits =
-            status.passwordPolicy.customStrengthOptions;
+          const limits = status.passwordPolicy.customStrengthOptions;
           const missing: string[] = [];
 
           if (status.meetsMinPasswordLength === false) {
@@ -245,9 +227,7 @@ export default function Signup() {
             missing.push("a number");
           }
 
-          if (
-            status.containsNonAlphanumericCharacter === false
-          ) {
+          if (status.containsNonAlphanumericCharacter === false) {
             missing.push("an allowed symbol");
           }
 
@@ -309,8 +289,7 @@ export default function Signup() {
             throw new Error("Account changed.");
           }
 
-          const existingProfile =
-            await transaction.get(profileRef);
+          const existingProfile = await transaction.get(profileRef);
 
           if (auth.currentUser?.uid !== workingUid) {
             throw new Error("Account changed.");
@@ -318,8 +297,7 @@ export default function Signup() {
 
           // Existing profiles retain their saved role and details.
           if (existingProfile.exists()) {
-            const existingRole: unknown =
-              existingProfile.data().role;
+            const existingRole: unknown = existingProfile.data().role;
 
             return existingRole === "mentor" ||
               existingRole === "mentee" ||
@@ -354,20 +332,14 @@ export default function Signup() {
     } catch (cause) {
       if (!mounted.current) return;
 
-      if (
-        workingUid &&
-        auth.currentUser?.uid !== workingUid
-      ) {
+      if (workingUid && auth.currentUser?.uid !== workingUid) {
         accountChanged();
         return;
       }
 
       console.error("Signup failed:", cause);
 
-      if (
-        auth.currentUser?.email?.toLowerCase() ===
-        email.toLowerCase()
-      ) {
+      if (auth.currentUser?.email?.toLowerCase() === email.toLowerCase()) {
         setError(
           "Your account exists, but we couldn't confirm your profile was saved. Try Create Account again."
         );
@@ -375,27 +347,19 @@ export default function Signup() {
         cause instanceof FirebaseError &&
         cause.code === "auth/email-already-in-use"
       ) {
-        setError(
-          "This email already has an account. Use Log in."
-        );
+        setError("This email already has an account. Use Log in.");
       } else if (
         cause instanceof FirebaseError &&
         cause.code === "auth/network-request-failed"
       ) {
-        setError(
-          "Check your internet connection and try again."
-        );
+        setError("Check your internet connection and try again.");
       } else if (
         cause instanceof FirebaseError &&
         cause.code === "auth/too-many-requests"
       ) {
-        setError(
-          "Too many attempts. Please wait and try again."
-        );
+        setError("Too many attempts. Please wait and try again.");
       } else {
-        setError(
-          "Unable to complete signup. Please try again."
-        );
+        setError("Unable to complete signup. Please try again.");
       }
     } finally {
       submitLock.current = false;
@@ -430,8 +394,8 @@ export default function Signup() {
   }
 
   return (
-    <main className="min-h-[100svh] bg-[#f1def1] px-4 py-5 text-left text-[#3c2941] [color-scheme:light] sm:px-6">
-      <div className="mx-auto w-full max-w-5xl">
+    <main className="min-h-[100svh] bg-[#f1def1] px-4 py-5 text-left text-[#3c2941] [color-scheme:light] sm:px-6 lg:py-10">
+      <div className="mx-auto w-full max-w-7xl">
         <header className="mb-4 flex items-center gap-4">
           <img
             src={logo}
@@ -464,10 +428,10 @@ export default function Signup() {
             disabled={saving || Boolean(readyAccount)}
             className="min-w-0"
           >
-            <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-6">
               <section
                 aria-labelledby="details-heading"
-                className="min-w-0 rounded-xl border border-[#e4cce7] bg-[#fffaff] p-4"
+                className="min-w-0 rounded-xl border border-[#e4cce7] bg-[#fffaff] p-4 lg:p-6"
               >
                 <h2
                   id="details-heading"
@@ -478,10 +442,7 @@ export default function Signup() {
 
                 <div className="mt-4 grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="firstName"
-                      className={labelClass}
-                    >
+                    <label htmlFor="firstName" className={labelClass}>
                       First name
                     </label>
 
@@ -498,10 +459,7 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="lastName"
-                      className={labelClass}
-                    >
+                    <label htmlFor="lastName" className={labelClass}>
                       Last name
                     </label>
 
@@ -518,10 +476,7 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="email"
-                      className={labelClass}
-                    >
+                    <label htmlFor="email" className={labelClass}>
                       Email address
                     </label>
 
@@ -538,10 +493,7 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="phone"
-                      className={labelClass}
-                    >
+                    <label htmlFor="phone" className={labelClass}>
                       Phone number
                     </label>
 
@@ -556,10 +508,7 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="dateOfBirth"
-                      className={labelClass}
-                    >
+                    <label htmlFor="dateOfBirth" className={labelClass}>
                       Date of birth
                     </label>
 
@@ -573,10 +522,7 @@ export default function Signup() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="communication"
-                      className={labelClass}
-                    >
+                    <label htmlFor="communication" className={labelClass}>
                       Preferred communication
                     </label>
 
@@ -597,10 +543,7 @@ export default function Signup() {
 
                   {!sessionUser && (
                     <div className="sm:col-span-2 md:col-span-1">
-                      <label
-                        htmlFor="password"
-                        className={labelClass}
-                      >
+                      <label htmlFor="password" className={labelClass}>
                         Password
                       </label>
 
@@ -617,10 +560,7 @@ export default function Signup() {
                   )}
 
                   <div className="sm:col-span-2 md:col-span-1">
-                    <label
-                      htmlFor="role"
-                      className={labelClass}
-                    >
+                    <label htmlFor="role" className={labelClass}>
                       Sign up as
                     </label>
 
@@ -643,7 +583,7 @@ export default function Signup() {
 
               <section
                 aria-labelledby="availability-heading"
-                className="min-w-0 rounded-xl border border-[#e4cce7] bg-[#fffaff] p-4"
+                className="min-w-0 rounded-xl border border-[#e4cce7] bg-[#fffaff] p-4 lg:p-6"
               >
                 <h2
                   id="availability-heading"
@@ -736,22 +676,16 @@ export default function Signup() {
           <footer className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs uppercase">
               Already have an account?{" "}
-              <Link
-                to="/login"
-                className="font-semibold underline"
-              >
+              <Link to="/login" className="font-semibold underline">
                 Log in
               </Link>
             </p>
 
             <button
               type={readyAccount ? "button" : "submit"}
-              onClick={
-                readyAccount ? handleOpenDashboard : undefined
-              }
+              onClick={readyAccount ? handleOpenDashboard : undefined}
               disabled={
-                saving ||
-                Boolean(sessionUser && !sessionUser.email)
+                saving || Boolean(sessionUser && !sessionUser.email)
               }
               className="min-h-11 w-full rounded-lg bg-[#b8dedb] px-6 py-2 text-sm font-semibold hover:bg-[#a5cfcc] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-52 md:min-h-10 md:text-xs"
             >
