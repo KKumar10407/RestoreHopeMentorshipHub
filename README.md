@@ -91,10 +91,12 @@ The Firestore database uses ____ collections:
 | `goals` | Add contents here |
 | `meetings` | Add contents here |
 
-## About otu Code
+## About our Code
 
 | Path | Contents |
 | --- | --- |
 | `src/App.tsx` | Routes and Description of App.tsx here *** |
 | `src/pages/` | Description of pages here *** |
 | `src/components/` | Description of components *** |
+
+## Add ANYTHING ELSE if necessary
