@@ -1,75 +1,100 @@
-# React + TypeScript + Vite
+# Restore Hope Inc.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Description about our project here!
 
-Currently, two official plugins are available:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Team
 
-## React Compiler
+| Role | Member |
+| --- | --- |
+| Product Manager | Devraj Patel |
+| Tech Lead | Armitta Nafisi |
+| Designer | Shayla Chelliah |
+| Engineer | Karthik Kumar |
+| Engineer | Christa Mathew |
+| Engineer | Sanika Shah |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## What you can do
 
-## Expanding the ESLint configuration
+| Role | Features |
+| --- | --- |
+| Admin | *ADD ADMIN FEATURES HERE* |
+| Mentor | *ADD MENTOR FEATURES HERE* |
+| Mentee | *ADD MENTEE FEATURES HERE* |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+OPTIONAL -- What is something all these individuals have in common? (such as similar login, firebase auth, etc.)
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Local setup
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### 1. Install dependencies
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+From the repository root, run:
 
 ```
+npm install
+```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+### 2. Configure Firebase
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Create a development project in the Firebase console:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. Register a web app in **Project settings** and copy its Firebase configuration.
+2. In **Authentication → Sign-in method**, enable **Email/Password**.
+3. Create a **Firestore** database
+
+Create a `.env` file in the root of the repository and fill in the values from the Firebase web app configuration:
 
 ```
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
+
+### 3. Start the app
+
+```
+npm run dev
+```
+
+Open the local URL printed by Vite (`http://localhost:5173`). 
+
+DIRECTIONS ON ACCOUNT SETUP HERE
+
+
+## Verify the main workflow
+
+1. Description about Admin tasks ----
+2. Description about Mentor tasks ----
+3. Description about Mentee tasks ----
+
+## npm scripts
+
+npm run dev
+npm run lint
+npm run preview
+npm run build
+
+THESE ARE EXAMPLES!! Check what scripts we use
+
+
+## Firestore
+
+The Firestore database uses ____ collections:
+
+| Collection | Contents |
+| --- | --- |
+| `users` | Add contents here |
+| `actionItems` | Add contents here |
+| `goals` | Add contents here |
+| `meetings` | Add contents here |
+
+## About otu Code
+
+| Path | Contents |
+| --- | --- |
+| `src/App.tsx` | Routes and Description of App.tsx here *** |
+| `src/pages/` | Description of pages here *** |
+| `src/components/` | Description of components *** |
